@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service" updated="October 2026">
+    <LegalPage title="Terms of Service" updated="December 2026">
       <p>
         LaunchLayer (&ldquo;we&rdquo;) is operated by {LEGAL_ENTITY}, the owner of the LaunchLayer name, website, software and
         content. We operate launchlayer.me: a directory of third-party AI tools, user reviews, and a public board where people
@@ -42,7 +42,7 @@ export default function TermsPage() {
       <h2>5. Listings and makers</h2>
       <p>Listing is free. We decide what to list and may edit descriptions for accuracy and clarity. Payment never buys a listing, ranking or review outcome.</p>
       <h2>6. Paid services</h2>
-      <p>If we offer optional paid services, prices, inclusions and duration will be shown before you pay, and our <Link href="/legal/refund">Refund &amp; Cancellation Policy</Link> applies.</p>
+      <p>Optional paid services are described on the <Link href="/pricing">pricing page</Link>. The price, what is included and how long it lasts are shown before you pay. Subscriptions renew at that price until you cancel in <Link href="/billing">Billing</Link>. If a price changes, it applies only to new purchases unless you agree. Our <Link href="/legal/refund">Refund &amp; Cancellation Policy</Link> applies.</p>
       <h2>7. Verified Creator badges</h2>
       <p>Badges are granted after manual review, cannot be bought, and may be revoked with notice if criteria are no longer met.</p>
       <h2>8. Intellectual property</h2>

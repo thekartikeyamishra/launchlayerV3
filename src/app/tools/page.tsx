@@ -5,10 +5,14 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
+import { after } from "next/server";
 import SearchBox from "@/components/SearchBox";
 import ToolCard from "@/components/ToolCard";
 import { findNamedTools, fetchSaveCounts, filterTools, getAllTools, matchTasks, searchTools, TOOL_CATEGORIES } from "@/lib/directory";
 import { getComparison, pairSlug } from "@/lib/comparisons-data";
+import { recordSearch } from "@/lib/server/connectors";
+import { getStore, storeReady } from "@/lib/server/store";
 import { PRICING_LABELS, type PricingModel } from "@/lib/directory-types";
 
 export const revalidate = 600;
@@ -50,6 +54,14 @@ export default async function ToolsPage({ searchParams }: Props) {
     ? searchTools(all, q)
     : [...all].sort((a, b) => (sort ? (saves.get(b.slug) ?? 0) - (saves.get(a.slug) ?? 0) : 0) || a.name.localeCompare(b.name));
   const results = filterTools(base, { category: category || undefined, pricing: pricing || undefined, api, openSource: os });
+  // Unfiltered first-page searches show what people came for. Stored as totals only, after the response is sent.
+  if (q && page === 1 && !category && !pricing && !api && !os && storeReady()) {
+    const h = await headers();
+    const prefetch = h.has("next-router-prefetch") || h.get("purpose") === "prefetch";
+    const bot = /bot|crawl|spider|slurp|preview|headless/i.test(h.get("user-agent") ?? "bot");
+    const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+    if (!prefetch && !bot) after(async () => { await recordSearch(await getStore(), q, results.length, ip).catch(() => undefined); });
+  }
   const pageCount = Math.max(1, Math.ceil(results.length / PAGE));
   const shown = results.slice((page - 1) * PAGE, page * PAGE);
   const tasks = q ? matchTasks(q).slice(0, 3) : [];
@@ -106,8 +118,8 @@ export default async function ToolsPage({ searchParams }: Props) {
             <Link key={p} href={href({ pricing: p, page: null })} className={chip(pricing === p)}>{PRICING_LABELS[p]}</Link>
           ))}
           <span className="mx-1 hidden w-px bg-[var(--line)] sm:block" aria-hidden="true" />
-          <Link href={href({ api: api ? null : "1", page: null })} className={chip(api)} aria-pressed={api}>API available</Link>
-          <Link href={href({ os: os ? null : "1", page: null })} className={chip(os)} aria-pressed={os}>Open weights/source</Link>
+          <Link href={href({ api: api ? null : "1", page: null })} className={chip(api)} aria-current={api ? "true" : undefined}>API available</Link>
+          <Link href={href({ os: os ? null : "1", page: null })} className={chip(os)} aria-current={os ? "true" : undefined}>Open weights/source</Link>
           {!q && (
             <>
               <span className="mx-1 hidden w-px bg-[var(--line)] sm:block" aria-hidden="true" />

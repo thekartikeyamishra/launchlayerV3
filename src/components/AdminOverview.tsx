@@ -9,7 +9,7 @@ import { fetchHealthCounts, type HealthCounts } from "@/lib/db";
 import { EDITORIAL_TOOLS } from "@/lib/tools-data";
 import { TASKS } from "@/lib/tasks-data";
 import { COMPARISONS } from "@/lib/comparisons-data";
-import { Button, Skeleton } from "./ui";
+import { Button, ErrorNote, Skeleton } from "./ui";
 
 function Tile({ label, value, hint, tone = "neutral" }: { label: string; value: number | string; hint?: string; tone?: "neutral" | "warn" | "good" }) {
   const ring = tone === "warn" ? "border-[var(--demand)]/40" : tone === "good" ? "border-[var(--trust)]/40" : "border-[var(--line)]";
@@ -25,11 +25,16 @@ function Tile({ label, value, hint, tone = "neutral" }: { label: string; value: 
 export default function AdminOverview({ canModerate, canEdit }: { canModerate: boolean; canEdit: boolean }) {
   const [data, setData] = useState<HealthCounts | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [openedAt] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     setBusy(true);
+    setError("");
     try {
       setData(await fetchHealthCounts(canModerate, canEdit));
+    } catch {
+      setError("The numbers could not be loaded. Check your connection and that the latest Firestore rules are deployed.");
     } finally {
       setBusy(false);
     }
@@ -39,11 +44,12 @@ export default function AdminOverview({ canModerate, canEdit }: { canModerate: b
     void load();
   }, [load]);
 
+  if (!data && error) return <div className="space-y-3"><ErrorNote message={error} /><Button variant="secondary" onClick={() => void load()}>Try again</Button></div>;
   if (!data) return <div className="grid gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div>;
 
   const max = Math.max(1, ...data.signupsByDay.map((d) => d.count));
   const reviewed = [...EDITORIAL_TOOLS].sort((a, b) => a.reviewedAt.localeCompare(b.reviewedAt));
-  const stale = reviewed.filter((t) => Date.now() - Date.parse(`${t.reviewedAt}T00:00:00Z`) > 90 * 86400_000);
+  const stale = reviewed.filter((t) => openedAt - Date.parse(`${t.reviewedAt}T00:00:00Z`) > 90 * 86400_000);
 
   return (
     <div className="space-y-6">

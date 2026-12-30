@@ -7,20 +7,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { fetchToolSaveCount, isToolSaved, toggleToolSave } from "@/lib/db";
+import { isToolSaved, toggleToolSave } from "@/lib/db";
 import { logEvent } from "@/lib/analytics";
+import { count as countVisit } from "@/lib/beacon";
 import { markMission } from "@/lib/missions";
 
-export default function ToolActions({ slug, name, url }: { slug: string; name: string; url: string }) {
+export default function ToolActions({ slug, name, url, saves }: { slug: string; name: string; url: string; saves: number }) {
   const { user } = useAuth();
   const [saved, setSaved] = useState(false);
-  const [count, setCount] = useState<number | null>(null);
+  const [count, setCount] = useState<number | null>(saves);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    void fetchToolSaveCount(slug).then(setCount).catch(() => setCount(null));
-  }, [slug]);
 
   useEffect(() => {
     if (!user) {
@@ -57,7 +54,7 @@ export default function ToolActions({ slug, name, url }: { slug: string; name: s
         href={url}
         target="_blank"
         rel="noopener"
-        onClick={() => logEvent("tool.visited.v1", { slug })}
+        onClick={() => { countVisit(slug, "click"); logEvent("tool.visited.v1", { slug }); }}
         className="press inline-flex items-center gap-2 rounded-xl bg-[var(--trust)] px-5 py-3 text-sm font-semibold text-white hover:bg-[var(--trust-strong)]"
       >
         Visit {name}

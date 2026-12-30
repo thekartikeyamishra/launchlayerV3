@@ -23,6 +23,7 @@ import { BUDGET_LABELS, URGENCY_LABELS } from "@/lib/categories";
 import { claimSchema, commentSchema } from "@/lib/schemas";
 import { logEvent } from "@/lib/analytics";
 import { consumeJustPosted, markMission } from "@/lib/missions";
+import { leavingUrl } from "@/lib/safety/links";
 import ReportButton from "@/components/ReportButton";
 import SharePost from "@/components/SharePost";
 import { Button, EmptyState, ErrorNote, Field, Pill, Skeleton, TextArea, TextInput, VerifiedBadge } from "@/components/ui";
@@ -261,7 +262,7 @@ export default function DetailClient({ id }: { id: string }) {
                 {c.description && <p className="mt-1 text-sm text-[var(--muted)]">{c.description}</p>}
                 <p className="mt-2 text-xs text-[var(--muted)]">
                   by {c.creatorName} ·{" "}
-                  <a href={c.listingUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--trust-strong)] hover:underline">
+                  <a href={leavingUrl(c.listingUrl)} target="_blank" rel="nofollow noopener" className="font-medium text-[var(--trust-strong)] hover:underline">
                     View solution ↗
                   </a>{" "}
                   <span className="text-[var(--muted)]">(external link — transaction happens off LaunchLayer)</span>

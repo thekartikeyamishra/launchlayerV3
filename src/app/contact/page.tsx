@@ -30,6 +30,7 @@ export default function ContactPage() {
           </a>
         ))}
       </div>
+      <p>Have an account? <Link href="/support">Send a request</Link> and follow our replies there. Quick answers are in the <Link href="/help">help centre</Link>.</p>
       <h2>Email</h2>
       <p><a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
       <h2>Grievance Officer</h2>

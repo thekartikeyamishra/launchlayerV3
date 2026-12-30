@@ -18,7 +18,6 @@ import {
 import type { Report, UserProfile } from "@/lib/types";
 import AdminSubmissions from "@/components/AdminSubmissions";
 import AdminOverview from "@/components/AdminOverview";
-import AdminTeam from "@/components/AdminTeam";
 import SuspendControl from "@/components/SuspendControl";
 import { can, ROLE_INFO, type Permission } from "@/lib/roles";
 import { Button, EmptyState, ErrorNote, Skeleton, TextInput, VerifiedBadge } from "@/components/ui";
@@ -57,7 +56,7 @@ export default function AdminPage() {
     return (
       <EmptyState
         title="Admin access required"
-        body="This console is limited to LaunchLayer staff. Access is granted by a super admin (Team tab) or with scripts/create-admin.mjs."
+        body="This console is limited to LaunchLayer staff. Access is granted by a super admin (Operations, then Team) or with scripts/create-admin.mjs."
       />
     );
   }
@@ -67,7 +66,7 @@ export default function AdminPage() {
       <div>
         <h1 className="font-display text-2xl font-bold">Admin console</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Signed in as {role ? ROLE_INFO[role].label : "staff"}. Every action here is permanent for users — act with a reason, not a mood.
+          Signed in as {role ? ROLE_INFO[role].label : "staff"}. Every action here affects real people, so give a reason.{can(role, "ops") && <> Payments, support and team are in <Link href="/ops" className="font-medium text-[var(--trust-strong)] underline underline-offset-2">Operations</Link>.</>}
         </p>
       </div>
 
@@ -81,7 +80,6 @@ export default function AdminPage() {
             ["reports", "Reports"],
             ["creators", "Creators"],
             ["users", "Users"],
-            ["team", "Team"],
           ] as Array<[Permission, string]>
         )
           .filter(([p]) => can(role, p))
@@ -99,7 +97,6 @@ export default function AdminPage() {
 
       {tab === "dashboard" && <AdminOverview canModerate={can(role, "reports")} canEdit={can(role, "submissions")} />}
       {tab === "submissions" && can(role, "submissions") && <AdminSubmissions />}
-      {tab === "team" && can(role, "team") && user && <AdminTeam selfUid={user.uid} />}
 
       {tab === "reports" && can(role, "reports") && (<section aria-labelledby="reports-heading">
         <h2 id="reports-heading" className="font-display text-lg font-bold">

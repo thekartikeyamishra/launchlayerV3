@@ -13,6 +13,7 @@ import { deleteMyPersonalData, getSuspension, type Suspension, fetchMyPosts, fet
 import type { DemandPost } from "@/lib/types";
 import { logEvent } from "@/lib/analytics";
 import DemandCard from "@/components/DemandCard";
+import ContributionCard from "@/components/ContributionCard";
 import { Button, ErrorNote, Pill, Skeleton, VerifiedBadge } from "@/components/ui";
 
 export default function AccountPage() {
@@ -48,10 +49,22 @@ export default function AccountPage() {
     );
   }
 
+  /** These live behind the server API. 503 means the server part is not set up, so nothing is stored there. */
+  const api = async (path: string, body?: object): Promise<Record<string, unknown>> => {
+    const res = await fetch(path, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${await user.getIdToken()}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    if (res.status === 503) return {};
+    if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "The server did not answer.");
+    return (await res.json()) as Record<string, unknown>;
+  };
+
   const exportData = async () => {
-    const [savedTools, reviews] = await Promise.all([
+    const [savedTools, reviews, productClaims, billing, support, activity] = await Promise.all([
       fetchSavedTools(user.uid).catch(() => []),
       fetchMyReviews(user.uid).catch(() => []),
+      api("/api/claims").then((r) => r.claims ?? []).catch(() => "Could not be loaded. Try again."),
+      api("/api/billing").then((r) => ({ orders: r.orders ?? [], payments: r.payments ?? [], sponsorships: r.sponsorships ?? [] })).catch(() => "Could not be loaded. Try again."),
+      api("/api/support").then((r) => r.tickets ?? []).catch(() => "Could not be loaded. Try again."),
+      api("/api/me").catch(() => "Could not be loaded. Try again."),
     ]);
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -60,6 +73,10 @@ export default function AccountPage() {
       demandPosts: myPosts ?? [],
       savedTools,
       toolReviews: reviews,
+      productClaims,
+      billing,
+      supportRequests: support,
+      contribution: activity,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -87,12 +104,22 @@ export default function AccountPage() {
 
   const removeAccount = async () => {
     const confirmed = window.confirm(
-      "Delete your LaunchLayer account? Your profile, saved tools, notes and reviews are removed permanently. Your demand posts remain on the board under your display name unless you delete them first or request removal.",
+      "Delete your LaunchLayer account? Any paid plan is cancelled first. Your profile, saved tools, notes, reviews and support requests are removed permanently. Payment records are kept as the law requires. Your demand posts remain on the board under your display name unless you delete them first or request removal.",
     );
     if (!confirmed) return;
+    // Firebase refuses to delete an account without a fresh sign-in. Check before removing anything,
+    // or the person would lose their data and still have an account.
+    if (Date.now() - Date.parse(user.metadata.lastSignInTime ?? "") > 4 * 60_000 || !user.metadata.lastSignInTime) {
+      setError("For security, sign out, sign back in, and then delete your account within a few minutes. Nothing has been deleted.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
+      // Billing first: if a plan cannot be cancelled, the account must stay so nobody is charged unseen.
+      await api("/api/billing", { action: "closeAll" });
+      await api("/api/claims", { action: "withdrawAll" });
+      await api("/api/me", { action: "forget" });
       await deleteMyPersonalData(user.uid);
       await deleteUser(user);
       router.push("/");
@@ -100,7 +127,7 @@ export default function AccountPage() {
       if (err instanceof FirebaseError && err.code === "auth/requires-recent-login") {
         setError("For security, deleting an account requires a recent sign-in. Sign out, sign back in, then delete.");
       } else {
-        setError("The account couldn't be deleted. Try again.");
+        setError(`Your account was not deleted. ${err instanceof Error && !(err instanceof FirebaseError) ? err.message : "Try again."}`);
       }
       setBusy(false);
     }
@@ -112,7 +139,7 @@ export default function AccountPage() {
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <p className="font-semibold">Your account can&apos;t post, review or submit right now.</p>
           <p className="mt-1">Reason: {suspension.reason}</p>
-          <p className="mt-1">You can still browse, export and delete your data. To appeal, <Link href="/contact" className="underline">contact us</Link> with your account email.</p>
+          <p className="mt-1">You can still browse, export and delete your data. To appeal, <Link href="/support?topic=appeal" className="underline">contact support</Link>.</p>
         </div>
       )}
       <section>
@@ -124,6 +151,7 @@ export default function AccountPage() {
             {user.emailVerified ? <Pill tone="trust">Email verified</Pill> : <Pill tone="demand">Email not verified</Pill>}
           </div>
           <p className="mt-1 text-sm text-[var(--muted)]">{user.email}</p>
+          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-[var(--trust-strong)]"><Link href="/billing" className="hover:underline">Billing and receipts</Link><Link href="/support" className="hover:underline">Support requests</Link><Link href="/maker" className="hover:underline">Manage your listing</Link></p>
           {!user.emailVerified && (
             <Button
               variant="secondary"
@@ -168,6 +196,8 @@ export default function AccountPage() {
           )}
         </div>
       </section>
+
+      <ContributionCard />
 
       <section aria-labelledby="myposts-heading">
         <h2 id="myposts-heading" className="font-display text-lg font-bold">My demand posts</h2>

@@ -11,12 +11,14 @@ import ToolActions from "@/components/ToolActions";
 import ToolReviews from "@/components/ToolReviews";
 import ReportButton from "@/components/ReportButton";
 import AdSlot from "@/components/AdSlot";
+import ViewCount from "@/components/ViewCount";
 import BadgeEmbed from "@/components/BadgeEmbed";
 import { comparisonsFor, pairSlug } from "@/lib/comparisons-data";
-import { alternativesFor, getAllTools, getCategory, getTask, hostOf } from "@/lib/directory";
+import { fetchSaveCounts, alternativesFor, getAllTools, getCategory, getTask, hostOf } from "@/lib/directory";
 import { EDITORIAL_TOOLS } from "@/lib/tools-data";
 import { PRICING_LABELS } from "@/lib/directory-types";
-import { SITE_URL } from "@/lib/site";
+import { fitTitle, OG_IMAGE, SITE_URL } from "@/lib/site";
+import { jsonLd as serializeJsonLd } from "@/lib/json-ld";
 
 export const revalidate = 3600;
 export const dynamicParams = true;
@@ -42,10 +44,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${tool.name}: ${tool.tagline.replace(/\.$/, "")}`;
   const description = `${tool.name} by ${tool.maker || "an independent maker"} — ${PRICING_LABELS[tool.pricing].toLowerCase()}. What it's best for, strengths, limits, alternatives and real-use reviews.`.slice(0, 160);
   return {
-    title,
+    title: fitTitle(title),
     description,
     alternates: { canonical: `/tools/${tool.slug}` },
-    openGraph: { title, description, url: `${SITE_URL}/tools/${tool.slug}`, type: "article" },
+    openGraph: { images: [OG_IMAGE], title, description, url: `${SITE_URL}/tools/${tool.slug}`, type: "article" },
     twitter: { card: "summary_large_image", title, description },
   };
 }
@@ -54,6 +56,7 @@ export default async function ToolPage({ params }: Props) {
   const { slug } = await params;
   const { all, tool } = await load(slug);
   if (!tool) notFound();
+  const saves = (await fetchSaveCounts()).get(tool.slug) ?? 0;
 
   const category = getCategory(tool.category);
   const alternatives = alternativesFor(all, tool);
@@ -98,7 +101,8 @@ export default async function ToolPage({ params }: Props) {
 
   return (
     <div className="space-y-10">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <ViewCount slug={tool.slug} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
       <nav aria-label="Breadcrumb" className="text-xs text-[var(--muted)]">
         <ol className="flex flex-wrap items-center gap-1.5">
@@ -114,11 +118,11 @@ export default async function ToolPage({ params }: Props) {
           <ToolLogo name={tool.name} size={64} />
           <div>
             <h1 className="font-display text-3xl font-bold tracking-tight">{tool.name}</h1>
-            <p className="mt-1 text-sm text-[var(--muted)]">by {tool.maker || "an independent maker"}{tool.source === "community" ? " · Community listing" : ""}</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">by {tool.maker || "an independent maker"}{tool.source === "community" ? " · Community listing" : ""}{tool.makerVerified ? " · Details confirmed by the maker" : ""}</p>
             <p className="mt-3 max-w-xl text-base">{tool.tagline}</p>
           </div>
         </div>
-        <div className="shrink-0"><ToolActions slug={tool.slug} name={tool.name} url={tool.url} /></div>
+        <div className="shrink-0"><ToolActions slug={tool.slug} name={tool.name} url={tool.url} saves={saves} /></div>
       </header>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">

@@ -10,7 +10,8 @@ import ToolCard from "@/components/ToolCard";
 import AdSlot from "@/components/AdSlot";
 import { getAllTools, getTask, TASKS, toolsForTask } from "@/lib/directory";
 import { PRICING_LABELS } from "@/lib/directory-types";
-import { SITE_URL } from "@/lib/site";
+import { fitTitle, OG_IMAGE, SITE_URL } from "@/lib/site";
+import { jsonLd as serializeJsonLd } from "@/lib/json-ld";
 
 export const revalidate = 3600;
 export const dynamicParams = false;
@@ -31,10 +32,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `Best ${task.query} (${year}) — how to choose`;
   const description = task.intro.slice(0, 155).replace(/\s\S*$/, "") + "…";
   return {
-    title,
+    title: fitTitle(title),
     description,
     alternates: { canonical: `/tasks/${task.slug}` },
-    openGraph: { title, description, url: `${SITE_URL}/tasks/${task.slug}`, type: "article" },
+    openGraph: { images: [OG_IMAGE], title, description, url: `${SITE_URL}/tasks/${task.slug}`, type: "article" },
   };
 }
 
@@ -66,7 +67,7 @@ export default async function TaskPage({ params }: Props) {
 
   return (
     <div className="space-y-10">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       <nav aria-label="Breadcrumb" className="text-xs text-[var(--muted)]">
         <Link href="/tasks" className="hover:text-[var(--ink)]">Tasks</Link> <span aria-hidden="true">/</span> <span className="text-[var(--ink)]">{task.title}</span>
       </nav>

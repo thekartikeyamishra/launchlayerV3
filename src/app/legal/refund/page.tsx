@@ -15,17 +15,17 @@ export const metadata: Metadata = {
 
 export default function RefundPage() {
   return (
-    <LegalPage title="Refund & cancellation policy" updated="October 2026">
+    <LegalPage title="Refund & cancellation policy" updated="December 2026">
       <p>
         LaunchLayer is free to use. Browsing, listing a tool, saving tools, reviewing and posting requests cost nothing.
         This policy applies only if you buy an optional paid service from us (for example a labelled sponsored placement
         or a paid plan). The specific terms shown at checkout form part of this policy.
       </p>
       <h2>Payments</h2>
-      <p>Payments are processed by our payment partners (such as Razorpay). We never see or store your full card or bank details.</p>
+      <p>Payments are processed by our payment partners (Razorpay in India, PayPal elsewhere). We never see or store your full card or bank details.</p>
       <h2>Cancellations</h2>
       <ul>
-        <li><strong>Subscriptions:</strong> cancel any time from your account or by emailing us. Cancellation stops the next renewal; you keep access until the end of the period you paid for.</li>
+        <li><strong>Subscriptions:</strong> cancel any time in <Link href="/billing">Billing</Link> or by emailing us. Cancellation stops the next renewal; you keep access until the end of the period you paid for.</li>
         <li><strong>One-off services</strong> (such as a scheduled sponsored placement): cancel any time before the service starts.</li>
       </ul>
       <h2>Refunds</h2>
@@ -37,7 +37,7 @@ export default function RefundPage() {
       </ul>
       <h2>How to request a refund</h2>
       <p>
-        Email <a href={`mailto:${CONTACT_EMAIL}?subject=Refund%20request`}>{CONTACT_EMAIL}</a> with your payment reference within 30 days
+        <Link href="/support?topic=refund">Send a refund request</Link>, or email <a href={`mailto:${CONTACT_EMAIL}?subject=Refund%20request`}>{CONTACT_EMAIL}</a> with your receipt number, within 30 days
         of the charge. We respond within 3 working days. Approved refunds are issued to the original payment method and
         usually reach you within 5–7 working days, depending on your bank.
       </p>

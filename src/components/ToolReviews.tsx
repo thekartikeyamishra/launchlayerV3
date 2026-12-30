@@ -5,7 +5,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { fetchToolReviews, upsertToolReview } from "@/lib/db";
@@ -49,8 +49,15 @@ export default function ToolReviews({ slug, name }: { slug: string; name: string
     }
   }, [slug]);
 
+  // Reviews are below the fold. Loading them as the reader approaches keeps the database code off
+  // the page until it is useful.
+  const box = useRef<HTMLElement>(null);
   useEffect(() => {
-    void load();
+    const el = box.current;
+    if (!el || !("IntersectionObserver" in window)) { void load(); return; }
+    const o = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { o.disconnect(); void load(); } }, { rootMargin: "400px" });
+    o.observe(el);
+    return () => o.disconnect();
   }, [load]);
 
   const mine = reviews?.find((r) => r.authorId === user?.uid);
@@ -88,7 +95,7 @@ export default function ToolReviews({ slug, name }: { slug: string; name: string
   const avg = reviews && reviews.length ? reviews.reduce((n, r) => n + r.rating, 0) / reviews.length : 0;
 
   return (
-    <section aria-labelledby="reviews-heading" className="rounded-2xl border border-[var(--line)] bg-white p-5 sm:p-6">
+    <section ref={box} aria-labelledby="reviews-heading" className="rounded-2xl border border-[var(--line)] bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="reviews-heading" className="font-display text-lg font-bold">Reviews from real use</h2>

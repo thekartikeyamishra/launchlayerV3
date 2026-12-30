@@ -5,6 +5,9 @@
 
 import { filterTools, getAllTools, getTask, matchTasks, searchTools, TASKS, toolsForTask } from "./directory";
 import { PRICING_LABELS, TOOL_CATEGORIES, type Tool } from "./directory-types";
+import { terms } from "./content/text";
+import type { ArticleKind } from "./content/types";
+import { articleSummary, getPublished, listPublished } from "./server/published";
 import { SITE_URL } from "./site";
 
 export function publicTool(t: Tool) {
@@ -82,6 +85,27 @@ export async function apiGetTask(slug: string) {
     tools: tools.map(publicTool),
     url: `${SITE_URL}/tasks/${task.slug}`,
   };
+}
+
+export async function apiArticles({ query, kind, page, limit }: { query?: string; kind?: ArticleKind; page?: number; limit?: number }) {
+  const want = terms((query ?? "").slice(0, 100));
+  let list = (await listPublished()).filter((a) => !kind || a.kind === kind);
+  if (want.length) {
+    list = list
+      .map((a) => ({ a, score: want.reduce((n, t) => n + (terms(a.title).includes(t) ? 3 : 0) + (terms(a.description).includes(t) ? 2 : 0) + (terms(a.body).includes(t) ? 1 : 0), 0) }))
+      .filter((r) => r.score > 0)
+      .sort((x, y) => y.score - x.score)
+      .map((r) => r.a);
+  }
+  const size = Math.min(Math.max(Math.floor(Number(limit)) || 20, 1), 50);
+  const p = Math.max(Math.floor(Number(page)) || 1, 1);
+  return { total: list.length, page: p, limit: size, articles: list.slice((p - 1) * size, p * size).map((a) => articleSummary(a, SITE_URL)), source: SITE_URL };
+}
+
+export async function apiArticle(slug: string) {
+  const a = await getPublished(slug).catch(() => null);
+  if (!a) return null;
+  return { ...articleSummary(a, SITE_URL), editor: a.editorName, bodyMarkdown: a.body, originalContribution: a.originalContribution, sources: a.sources.map((s, i) => ({ n: i + 1, title: s.title, publisher: s.publisher, url: s.url, type: s.type, publishedOn: s.publishedOn, accessedOn: s.accessedOn })), relatedTools: a.relatedTools.map((t) => `${SITE_URL}/tools/${t}`) };
 }
 
 export const CATEGORY_SLUGS = TOOL_CATEGORIES.map((c) => c.slug);

@@ -4,9 +4,10 @@
 // Interactivity lives in DetailClient.tsx; nothing about the UX changes.
 
 import type { Metadata } from "next";
-import { fetchPostMeta } from "@/lib/site";
+import { OG_IMAGE, fetchPostMeta } from "@/lib/site";
 import { SITE_URL } from "@/lib/site";
 import DetailClient from "./DetailClient";
+import { jsonLd as serializeJsonLd } from "@/lib/json-ld";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -25,6 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     alternates: { canonical: url },
     openGraph: {
+      images: [OG_IMAGE],
       title: post.title,
       description,
       url,
@@ -65,7 +67,7 @@ export default async function DemandDetailPage({ params }: Props) {
       {jsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
       )}
       <DetailClient id={id} />

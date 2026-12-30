@@ -1,12 +1,14 @@
 // File: src/app/llms.txt/route.ts
 // Purpose: llms.txt — a concise, machine-readable map of the site for LLMs and AI search.
 import { TASKS, TOOL_CATEGORIES } from "@/lib/directory";
+import { listPublished } from "@/lib/server/published";
 import { SITE_URL } from "@/lib/site";
 import { COMPARISONS, pairSlug } from "@/lib/comparisons-data";
 
 export const revalidate = 86400;
 
-export function GET() {
+export async function GET() {
+  const articles = await listPublished();
   const body = `# LaunchLayer
 
 > LaunchLayer (${SITE_URL}) is an independent AI tools directory. People describe a task in plain
@@ -19,9 +21,13 @@ export function GET() {
 - MCP server (Streamable HTTP): ${SITE_URL}/api/mcp
 - OpenAPI spec (ChatGPT Actions): ${SITE_URL}/openapi.json
 - REST search: ${SITE_URL}/api/v1/tools?q={task}
+- Published articles: ${SITE_URL}/api/v1/articles?q={topic}
 - Full catalogue as text: ${SITE_URL}/llms-full.txt
 
-## Task guides
+${articles.length ? `## Articles
+${articles.slice(0, 200).map((a) => `- [${a.title}](${SITE_URL}/articles/${a.slug}): ${a.description}`).join("\n")}
+
+` : ""}## Task guides
 ${TASKS.map((t) => `- [${t.title}](${SITE_URL}/tasks/${t.slug}): ${t.query}`).join("\n")}
 
 ## Head-to-head comparisons

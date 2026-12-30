@@ -11,8 +11,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import type { User } from "firebase/auth";
+import { assertFirebaseConfigured } from "@/lib/firebase-config";
 import { ensureUserProfile, fetchStaffRole, getUserProfile } from "@/lib/db";
 import type { StaffRole } from "@/lib/roles";
 import type { UserProfile } from "@/lib/types";
@@ -40,28 +40,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [role, setRole] = useState<StaffRole | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => assertFirebaseConfigured() === null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth(), async (u) => {
-      setUser(u);
-      if (u) {
-        try {
-          await ensureUserProfile(u.uid, u.displayName ?? u.email?.split("@")[0] ?? "Member");
-          const [p, r] = await Promise.all([getUserProfile(u.uid), fetchStaffRole(u.uid)]);
-          setProfile(p);
-          setRole(r);
-        } catch {
+    // Without Firebase settings the public site still works; only accounts are unavailable.
+    if (assertFirebaseConfigured()) return;
+    let stop = () => {};
+    let gone = false;
+    // The SDK arrives after the page is readable, so it never delays the content.
+    void Promise.all([import("firebase/auth"), import("@/lib/firebase")]).then(([{ onAuthStateChanged }, { auth }]) => {
+      if (gone) return;
+      stop = onAuthStateChanged(auth(), async (u) => {
+        setUser(u);
+        if (u) {
+          try {
+            await ensureUserProfile(u.uid, u.displayName ?? u.email?.split("@")[0] ?? "Member");
+            const [p, r] = await Promise.all([getUserProfile(u.uid), fetchStaffRole(u.uid)]);
+            setProfile(p);
+            setRole(r);
+          } catch {
+            setProfile(null);
+            setRole(null);
+          }
+        } else {
           setProfile(null);
           setRole(null);
         }
-      } else {
-        setProfile(null);
-        setRole(null);
-      }
-      setLoading(false);
-    });
-    return unsubscribe;
+        setLoading(false);
+      });
+    }).catch(() => setLoading(false));
+    return () => { gone = true; stop(); };
   }, []);
 
   const value = useMemo<AuthState>(

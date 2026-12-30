@@ -8,7 +8,8 @@ import CompareTable from "@/components/CompareTable";
 import AdSlot from "@/components/AdSlot";
 import { getAllTools } from "@/lib/directory";
 import { COMPARISONS, getComparison, pairSlug } from "@/lib/comparisons-data";
-import { SITE_URL } from "@/lib/site";
+import { fitTitle, OG_IMAGE, SITE_URL } from "@/lib/site";
+import { jsonLd as serializeJsonLd } from "@/lib/json-ld";
 
 export const revalidate = 3600;
 export const dynamicParams = false;
@@ -38,10 +39,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${a.name} vs ${b.name}: which should you use? (${new Date().getFullYear()})`;
   const description = `${c.intro} Who should choose ${a.name}, who should choose ${b.name}, and a side-by-side comparison.`.slice(0, 160);
   return {
-    title,
+    title: fitTitle(title),
     description,
     alternates: { canonical: `/compare/${pairSlug(c)}` },
-    openGraph: { title, description, url: `${SITE_URL}/compare/${pairSlug(c)}`, type: "article" },
+    openGraph: { images: [OG_IMAGE], title, description, url: `${SITE_URL}/compare/${pairSlug(c)}`, type: "article" },
   };
 }
 
@@ -77,17 +78,9 @@ export default async function PairPage({ params }: Props) {
     },
   ];
 
-  const Choose = ({ name, slug, items, tone }: { name: string; slug: string; items: string[]; tone: "trust" | "demand" }) => (
-    <section className="rounded-2xl border border-[var(--line)] bg-white p-5">
-      <h2 className={`font-display text-lg font-bold ${tone === "trust" ? "text-[var(--trust-strong)]" : "text-[var(--demand)]"}`}>Choose {name} if…</h2>
-      <ul className="mt-3 space-y-2 text-sm">{items.map((x) => <li key={x} className="flex gap-2"><span aria-hidden="true">→</span>{x}</li>)}</ul>
-      <Link href={`/tools/${slug}`} className="mt-4 inline-block text-sm font-semibold text-[var(--trust-strong)] hover:underline">Full {name} listing & reviews →</Link>
-    </section>
-  );
-
   return (
     <div className="space-y-8">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       <nav aria-label="Breadcrumb" className="text-xs text-[var(--muted)]">
         <Link href="/compare" className="hover:text-[var(--ink)]">Comparisons</Link> <span aria-hidden="true">/</span> <span className="text-[var(--ink)]">{a.name} vs {b.name}</span>
       </nav>
@@ -122,5 +115,15 @@ export default async function PairPage({ params }: Props) {
         </section>
       )}
     </div>
+  );
+}
+
+function Choose({ name, slug, items, tone }: { name: string; slug: string; items: string[]; tone: "trust" | "demand" }) {
+  return (
+  <section className="rounded-2xl border border-[var(--line)] bg-white p-5">
+    <h2 className={`font-display text-lg font-bold ${tone === "trust" ? "text-[var(--trust-strong)]" : "text-[var(--demand)]"}`}>Choose {name} if…</h2>
+    <ul className="mt-3 space-y-2 text-sm">{items.map((x) => <li key={x} className="flex gap-2"><span aria-hidden="true">→</span>{x}</li>)}</ul>
+    <Link href={`/tools/${slug}`} className="mt-4 inline-block text-sm font-semibold text-[var(--trust-strong)] hover:underline">Full {name} listing & reviews →</Link>
+  </section>
   );
 }

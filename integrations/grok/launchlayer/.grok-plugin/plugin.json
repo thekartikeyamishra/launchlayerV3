@@ -1,0 +1,19 @@
+{
+  "name": "launchlayer",
+  "version": "1.1.0",
+  "description": "LaunchLayer AI tools directory for Grok via the hosted LaunchLayer MCP server at launchlayer.me. Find hand-reviewed AI tools for any task (pricing model, API, strengths, limits), read task guides, and see first-hand community stacks of how real people use AI. Read-only, no account or API key needed.",
+  "author": {
+    "name": "LaunchLayer",
+    "url": "https://launchlayer.me"
+  },
+  "homepage": "https://launchlayer.me/developers",
+  "repository": "https://launchlayer.me/developers",
+  "license": "MIT",
+  "keywords": [
+    "launchlayer",
+    "launchlayer.me",
+    "launchlayer ai tools",
+    "launchlayer stacks"
+  ],
+  "logo": "assets/logo.svg"
+}

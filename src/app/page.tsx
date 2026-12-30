@@ -2,17 +2,23 @@
 // Purpose: Home — server-rendered, crawlable directory front door. Task-first search,
 // browse by job-to-be-done, editor picks, our ranking commitments, and the demand board.
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import SearchBox from "@/components/SearchBox";
 import ToolCard from "@/components/ToolCard";
+import ForYou from "@/components/ForYou";
 import HomeDemand from "@/components/HomeDemand";
+import Sponsored from "@/components/Sponsored";
 import AppDownload from "@/components/AppDownload";
 import PointerGlow from "@/components/PointerGlow";
 import { getAllTools, TASKS, TOOL_CATEGORIES, toolsForTask } from "@/lib/directory";
+import { listPublished } from "@/lib/server/published";
 import { SITE_URL } from "@/lib/site";
 import { COMPARISONS, pairSlug } from "@/lib/comparisons-data";
+import { jsonLd as serializeJsonLd } from "@/lib/json-ld";
 
 export const revalidate = 3600;
+export const metadata: Metadata = { alternates: { canonical: "/", types: { "application/rss+xml": "/feed.xml" } } };
 
 const POPULAR = ["summarize-documents", "generate-images", "write-code", "transcribe-audio", "make-presentations", "take-meeting-notes", "text-to-speech", "create-videos"];
 const PICKS = ["chatgpt", "claude", "perplexity", "notebooklm", "canva", "elevenlabs", "cursor", "gamma"];
@@ -41,7 +47,8 @@ const FAQ = [
 ];
 
 export default async function HomePage() {
-  const tools = await getAllTools();
+  const [tools, published] = await Promise.all([getAllTools(), listPublished()]);
+  const latest = published.slice(0, 3);
   const picks = PICKS.map((s) => tools.find((t) => t.slug === s)).filter((t) => t !== undefined);
   const popular = POPULAR.map((s) => TASKS.find((t) => t.slug === s)).filter((t) => t !== undefined);
 
@@ -59,7 +66,7 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-16 sm:space-y-20">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([faqLd, listLd]) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd([faqLd, listLd]) }} />
 
       {/* Hero */}
       <section id="hero" className="hero-glow relative isolate -mx-4 overflow-hidden px-4 pb-4 pt-6 text-center sm:pt-14">
@@ -89,6 +96,8 @@ export default async function HomePage() {
         </p>
       </section>
 
+      <ForYou tasks={popular.map((t) => ({ slug: t.slug, title: t.title }))} />
+
       {/* Tasks */}
       <section aria-labelledby="tasks-heading">
         <div className="mb-5 flex items-end justify-between gap-4">
@@ -109,6 +118,8 @@ export default async function HomePage() {
         <Link href="/tasks" className="mt-4 block text-sm font-medium text-[var(--trust-strong)] hover:underline sm:hidden">All task guides →</Link>
       </section>
 
+      <Sponsored />
+
       {/* Picks */}
       <section aria-labelledby="picks-heading">
         <div className="mb-5 flex items-end justify-between gap-4">
@@ -119,6 +130,23 @@ export default async function HomePage() {
           {picks.map((t) => <ToolCard key={t.slug} tool={t} />)}
         </div>
       </section>
+
+      {latest.length > 0 && (
+        <section aria-labelledby="articles-heading">
+          <div className="mb-4 flex items-end justify-between gap-4">
+            <h2 id="articles-heading" className="font-display text-2xl font-bold">Researched answers</h2>
+            <Link href="/articles" className="shrink-0 text-sm font-medium text-[var(--trust-strong)] hover:underline">All articles →</Link>
+          </div>
+          <ul className="grid gap-x-8 gap-y-6 md:grid-cols-3">
+            {latest.map((a) => (
+              <li key={a.slug} className="border-t-2 border-[var(--ink)] pt-4">
+                <Link href={`/articles/${a.slug}`} className="font-display text-lg font-bold leading-snug hover:underline">{a.title}</Link>
+                <p className="mt-2 line-clamp-3 text-sm text-[var(--muted)]">{a.description}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Comparisons */}
       <section aria-labelledby="vs-heading">

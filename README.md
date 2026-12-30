@@ -1,7 +1,7 @@
-# LaunchLayer — honest AI tools directory + demand board (v0.3)
+# LaunchLayer: AI tools directory, demand board and editorial studio (v0.15)
 
 **Find the right AI tool for the job — or post the one that doesn't exist yet.**
-Live at https://launchlayer.me
+Live at https://www.launchlayer.me
 
 ## What's in this version
 | Area | What it does |
@@ -35,6 +35,32 @@ Live at https://launchlayer.me
 | Stale/dead listings, inconsistent states | "Reviewed" date on every card, `npm run check:links`, honest empty/error states |
 | Nowhere to go when no tool exists | Every miss converts into a demand-board request |
 
+## New in v0.15: payments, operations, support
+| Where | What it does |
+|---|---|
+| `/pricing`, `/billing` | Maker Pro and sponsored placements. Razorpay in India, PayPal elsewhere. Off until keys are set |
+| `/ops` | Figures, people, listings, payments, costs, sponsors, support, safety, team, developer checks |
+| `/help`, `/support` | Answers, and requests answered by a person |
+| `/leaving` | A pause before links that members post |
+| Home | Three picks a day from chosen interests, no account needed |
+
+With `LOCAL_STUDIO=1` and `npm run dev`, open http://localhost:3000/ops and http://localhost:3000/billing. Payments there are pretend and can succeed, fail, renew or miss.
+
+**Start here:** [production checklist](docs/CHECKLIST.md) · [readiness report](docs/PRODUCTION_READINESS.md) · [payments](docs/PAYMENTS.md) · [file changes](docs/FILE_CHANGES.md) · [AI strategy](docs/AI_STRATEGY.md) · [Android](docs/PLAY_STORE.md) · [SEO audit](docs/SEO_AUDIT.md)
+
+## New in v0.14: content intelligence and editorial studio
+| Where | What it does |
+|---|---|
+| `/studio` | Questions → grouped topics → scored opportunities → sourced articles → human approval → publish |
+| `/articles`, `/feed.xml` | Published articles with numbered sources, dates and AI disclosure |
+| `/ask` | Anyone can send a question, no account |
+| `/maker` | Makers prove they own a product and correct its listing |
+| `/api/v1/articles`, MCP `search_articles` / `get_article` | Articles for assistants and developers |
+
+Try it with no setup: put `LOCAL_STUDIO=1` in `.env.local`, run `npm run dev`, open http://localhost:3000/studio.
+
+Docs: [deployment](docs/DEPLOYMENT.md) · [architecture](docs/ARCHITECTURE.md) · [feature decisions](docs/DECISIONS.md) · [editorial workflow](docs/EDITORIAL.md) · [security](docs/SECURITY.md) · [privacy data map](docs/PRIVACY.md) · [costs](docs/UNIT_ECONOMICS.md) · [tests](docs/TESTING.md) · [known limits](docs/KNOWN_LIMITATIONS.md) · [changelog](CHANGELOG.md)
+
 ## Ownership
 Proprietary — see `LICENSE`. Account, backup, trademark and company checklist: **`OWNERSHIP.md`**. Dependency licences: `THIRD_PARTY_NOTICES.md` (`npm run licenses`).
 
@@ -45,21 +71,21 @@ Copy-Item .env.example .env.local   # fill in Firebase values (same as before)
 npx firebase deploy --only firestore   # REQUIRED: new rules + indexes for tools, reviews, saves
 npm run dev                            # http://localhost:3000
 ```
-Before each deploy: `npm run typecheck`, `npm run build`, `npm run check:links`.
-After deploy: `npm run check:mcp -- https://launchlayer.me`
+Before each deploy: `npm run verify` (lint, types, tests, build), then `npm run check:links`.
+After deploy: `npm run check:mcp -- https://www.launchlayer.me`
 
 **Security note:** the old `.env.example` contained your real Firebase web config. Those keys are public by design, but restrict the API key to your domains in Google Cloud Console → APIs & Services → Credentials → HTTP referrers (`launchlayer.me/*`, `*.vercel.app/*`, `localhost:3000/*`).
 
 ## Deploy (Vercel)
-Set all env vars from `.env.example`. Add `launchlayer.me` as primary and `www.launchlayer.me` as a redirect. Add both to Firebase Auth → Authorized domains. Optional `vercel.json`: `{ "regions": ["bom1"] }`.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Set all env vars from `.env.example`. In Vercel → Domains make `www.launchlayer.me` primary and redirect `launchlayer.me` to it. Add both to Firebase Auth → Authorized domains. Optional `vercel.json`: `{ "regions": ["bom1"] }`.
 
 ## Google Search Console & Bing
 1. Add the property, choose "HTML tag", put the content value in `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` (Bing: `NEXT_PUBLIC_BING_SITE_VERIFICATION`), redeploy, verify.
-2. Submit `https://launchlayer.me/sitemap.xml`.
+2. Submit `https://www.launchlayer.me/sitemap.xml`.
 
 ## AdSense — honest expectations
 1. Apply once the site has been live and indexed for a few weeks and has steady organic traffic. Set `NEXT_PUBLIC_ADSENSE_CLIENT` first so the verification meta tag and `/ads.txt` are present.
-2. After approval, create two responsive display units and set `NEXT_PUBLIC_ADSENSE_SLOT_TOOL` / `_TASK`.
+2. After approval, create two responsive display units and set `NEXT_PUBLIC_ADSENSE_SLOT_TOOL`, `_TASK` and `_ARTICLE`.
 3. EEA/UK/Swiss traffic: enable Google's certified CMP in AdSense → Privacy & messaging.
 
 No code can guarantee approval or a revenue figure. $5,000/month at typical directory RPMs ($2–$10 per 1,000 pageviews, higher for US/UK) means roughly 0.5–2.5M pageviews/month. The levers that get there are content depth (more tools and guides, kept fresh), real reviews, and AI-assistant referrals via the MCP/API — not more ad units. Adding ad units on thin pages is the fastest route back to "low-value content".
@@ -76,22 +102,27 @@ Passwords never go in code, `.env` files or Firestore. Create staff with the scr
 #    Save it OUTSIDE this repo, e.g. C:\secure\launchlayer-sa.json
 $env:GOOGLE_APPLICATION_CREDENTIALS="C:\secure\launchlayer-sa.json"
 # 2. Create your super admin
-npm run admin:create -- --email kartikeyamishra@launchlayer.com --username kartikeyahere --role superadmin
+npm run admin:create -- --email kartikeyamishra099@gmail.com --username kartikeyahere --role superadmin
 
 # Already created the account under the old email? Move it — password, username and role stay the same.
 # Press Enter at the password prompt to keep the current password.
-npm run admin:create -- --from kartikeyahere@seeveworks.com --email kartikeyamishra@launchlayer.com
+npm run admin:create -- --from old@example.com --email kartikeyamishra099@gmail.com
 ```
-The staff email must be on a domain you control (password resets and security alerts go there). The site's domain is `launchlayer.me`. If you don't own `launchlayer.com`, use `@launchlayer.me` instead.
-Then sign in at `/sign-in` with that email and password and open `/admin`. Add teammates from **Admin → Team** (they sign up first; paste their UID) using the lowest role that works. Turn on multi-factor sign-in for staff (Firebase Auth → Sign-in method → Advanced → Multi-factor).
+Password resets and security alerts go to this address, so use one only you control, with 2-step verification on.
+Then sign in at `/sign-in` with that email and password and open `/admin`. Add teammates from **Operations → Team** (they sign up first; paste their UID) using the lowest role that works. Turn on multi-factor sign-in for staff (Firebase Auth → Sign-in method → Advanced → Multi-factor).
 
 | Role | Can do |
 |---|---|
-| superadmin | Everything + manage team (can't change own role — no lock-out) |
-| admin | Moderation, listings, creator approvals, user lookup |
-| moderator | Reports, reviews, comments, demand posts, submissions |
-| editor | Tool submissions and listings |
-| analyst | Read-only dashboard |
+| superadmin | Everything, including the team |
+| admin | Everything except the team |
+| manager | Users, listings, sponsors, moderation, support |
+| finance | Payments, refunds, costs |
+| community | Moderation, users, support |
+| moderator | Reports, reviews, comments, posts, submissions |
+| support | Tickets, and read-only users and payments |
+| developer | Health, errors, switches |
+| analyst | Read-only figures |
+| editor | Listings, submissions, articles |
 
 **Penalties:** moderators can suspend an account from Admin → Users, with a written reason. The reason is shown to the user, and they can appeal. Suspended accounts can still browse, export and delete their data. Security rules block them from posting, reviewing, submitting, commenting or claiming. Suspensions live in `suspensions/{uid}` and are kept for appeals.
 
@@ -119,5 +150,4 @@ Firebase Spark (free) plus Vercel Hobby covers early traffic. Set a **budget ale
 ## Later
 - Full Hindi site translation (Lumi and search already understand Hindi)
 - Remotion launch video and mobile apps (store links: `NEXT_PUBLIC_PLAY_STORE_URL` / `NEXT_PUBLIC_APP_STORE_URL`).
-- Payments: Razorpay (India + international) for optional, labelled sponsorships. PayPal link stub is commented in `Footer.tsx`. Refund policy page is ready.
 - Legal pages are carefully drafted but should be reviewed by counsel before taking payments.

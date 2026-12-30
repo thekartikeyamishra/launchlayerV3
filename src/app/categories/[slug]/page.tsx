@@ -6,7 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ToolCard from "@/components/ToolCard";
 import { getAllTools, getCategory, TASKS, TOOL_CATEGORIES } from "@/lib/directory";
-import { SITE_URL } from "@/lib/site";
+import { OG_IMAGE, SITE_URL } from "@/lib/site";
 
 export const revalidate = 3600;
 export const dynamicParams = false;
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${c.name} AI tools`,
     description: `${c.blurb} Compare hand-reviewed ${c.name.toLowerCase()} AI tools by pricing model, API access and real-use reviews.`,
     alternates: { canonical: `/categories/${c.slug}` },
-    openGraph: { url: `${SITE_URL}/categories/${c.slug}` },
+    openGraph: { images: [OG_IMAGE], url: `${SITE_URL}/categories/${c.slug}` },
   };
 }
 

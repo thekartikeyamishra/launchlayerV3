@@ -40,6 +40,11 @@ export interface Tool {
   /** ISO date the listing text was last reviewed by an editor. */
   reviewedAt: string;
   source: "editorial" | "community";
+  /** The maker proved control of the website and an editor approved their corrections. */
+  makerVerified?: boolean;
+  /** Changed by staff in Operations. Replaces the built-in listing entirely. */
+  staffEdited?: boolean;
+  hidden?: boolean;
 }
 
 export interface Task {

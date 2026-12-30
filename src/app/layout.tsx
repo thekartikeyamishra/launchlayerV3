@@ -10,11 +10,13 @@ import { AuthProvider } from "@/context/AuthContext";
 import { SITE_URL } from "@/lib/site";
 import AdsenseLoader from "@/components/AdsenseLoader";
 import AssistantLoader from "@/components/AssistantLoader";
+import DailyVisit from "@/components/DailyVisit";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import Analytics from "@/components/Analytics";
 import ConsentBanner from "@/components/ConsentBanner";
+import { jsonLd as serializeJsonLd } from "@/lib/json-ld";
 
 // Self-hosted variable fonts: no runtime request to Google Fonts (faster LCP, no third-party dependency).
 const body = localFont({ src: "../fonts/inter-latin-wght-normal.woff2", variable: "--font-body", display: "swap", weight: "100 900" });
@@ -33,7 +35,7 @@ export const metadata: Metadata = {
     "An honest AI tools directory: task-based search, real-use reviews, free listings, and clearly-labelled ads. Can't find an AI for your task? Post it and builders respond.",
   applicationName: "LaunchLayer",
   metadataBase: new URL(SITE_URL),
-  alternates: { canonical: "/" },
+  alternates: { types: { "application/rss+xml": "/feed.xml" } },
   manifest: "/manifest.webmanifest",
   keywords: ["AI tools directory", "best AI tools", "AI tools for", "AI tool finder", "AI alternatives", "AI tools India"],
   appleWebApp: {
@@ -106,7 +108,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-screen flex-col antialiased">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgJsonLd) }}
         />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:shadow">
           Skip to content
@@ -116,6 +118,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
           <Footer />
           <AssistantLoader />
+          <DailyVisit />
         </AuthProvider>
         <ServiceWorkerRegister />
         <Analytics />

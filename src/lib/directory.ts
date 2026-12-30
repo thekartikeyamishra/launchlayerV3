@@ -59,22 +59,40 @@ function docToTool(doc: RestDoc): Tool | null {
     bestFor: f.bestFor?.stringValue ?? "",
     reviewedAt: f.reviewedAt?.stringValue ?? new Date().toISOString().slice(0, 10),
     source: "community",
+    makerVerified: f.makerVerified?.booleanValue === true,
+    staffEdited: f.staffEdited?.booleanValue === true,
+    hidden: f.hidden?.booleanValue === true,
   };
 }
 
+/** Cache tag: a change made in Operations or Studio clears it, so edits show within seconds. */
+export const TOOLS_TAG = "tools";
+
 async function fetchCommunityTools(): Promise<Tool[]> {
-  if (!PROJECT_ID || !API_KEY) return [];
-  try {
-    const res = await fetch(
-      `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/tools?pageSize=300&key=${API_KEY}`,
-      { next: { revalidate: 600 } },
-    );
-    if (!res.ok) return [];
-    const json = (await res.json()) as { documents?: RestDoc[] };
-    return (json.documents ?? []).map(docToTool).filter((t): t is Tool => t !== null);
-  } catch {
-    return [];
+  if (process.env.NODE_ENV === "development" && process.env.LOCAL_STUDIO === "1") {
+    const { getStore } = await import("./server/store");
+    const docs = await (await getStore()).list<Tool & { _id: string }>("tools", { withId: true });
+    return docs.map((d) => ({ ...d, slug: d._id, source: "community" as const }));
   }
+  if (!PROJECT_ID || !API_KEY) return [];
+  const out: Tool[] = [];
+  try {
+    let page = "";
+    for (let i = 0; i < 10; i++) {
+      const res = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/tools?pageSize=300&key=${API_KEY}${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`,
+        { next: { revalidate: 600, tags: [TOOLS_TAG] } },
+      );
+      if (!res.ok) break;
+      const json = (await res.json()) as { documents?: RestDoc[]; nextPageToken?: string };
+      out.push(...(json.documents ?? []).map(docToTool).filter((t): t is Tool => t !== null));
+      page = json.nextPageToken ?? "";
+      if (!page) break;
+    }
+  } catch {
+    // The built-in listings still work without the community ones.
+  }
+  return out;
 }
 
 /** Public save counts (toolStats), cached 10 min. Real signals only — never seeded or estimated. */
@@ -99,20 +117,33 @@ export async function fetchSaveCounts(): Promise<Map<string, number>> {
   return out;
 }
 
-/** All listings; editorial entries win on slug collisions. Deduplicated by slug and URL host. */
-export async function getAllTools(): Promise<Tool[]> {
-  const community = await fetchCommunityTools();
+/**
+ * Editorial entries win on slug collisions, except where a verified maker's correction was approved
+ * by an editor. A correction can never change the listing's website. Deduplicated by slug and host.
+ */
+export function mergeTools(editorial: Tool[], community: Tool[]): Tool[] {
+  const hidden = new Set(community.filter((t) => t.hidden).map((t) => t.slug));
+  const corrections = new Map(community.filter((t) => t.makerVerified || t.staffEdited).map((t) => [t.slug, t]));
+  const base = editorial.map((t) => {
+    const c = corrections.get(t.slug);
+    if (c?.staffEdited) return { ...c, source: t.source };
+    return c && hostOf(c.url) === hostOf(t.url) ? { ...c, url: t.url, source: t.source } : t;
+  });
   const seen = new Set<string>();
   const hosts = new Set<string>();
   const out: Tool[] = [];
-  for (const t of [...EDITORIAL_TOOLS, ...community]) {
+  for (const t of [...base, ...community]) {
     const host = hostOf(t.url);
-    if (seen.has(t.slug) || (t.source === "community" && hosts.has(host))) continue;
+    if (hidden.has(t.slug) || seen.has(t.slug) || (t.source === "community" && hosts.has(host))) continue;
     seen.add(t.slug);
     hosts.add(host);
     out.push(t);
   }
   return out;
+}
+
+export async function getAllTools(): Promise<Tool[]> {
+  return mergeTools(EDITORIAL_TOOLS, await fetchCommunityTools());
 }
 
 export function hostOf(url: string): string {

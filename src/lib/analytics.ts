@@ -2,8 +2,7 @@
 // Purpose: Versioned first-party analytics events (Ch. 16) + GA4 forwarding.
 // Privacy: no personal data in payloads; fire-and-forget, never blocks UX.
 
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
-import { db } from "./firebase";
+import { assertFirebaseConfigured } from "./firebase-config";
 
 type EventName =
   | "page.viewed.v1"
@@ -26,7 +25,13 @@ type EventName =
   | "tool.reviewed.v1"
   | "tool.submitted.v1"
   | "tool.reported.v1"
-  | "pwa.install_clicked.v1";
+  | "pwa.install_clicked.v1"
+  | "article.shared.v1"
+  | "question.asked.v1"
+  | "listing.claimed.v1"
+  | "sponsor.requested.v1"
+  | "checkout.started.v1"
+  | "interests.saved.v1";
 
 declare global {
   interface Window {
@@ -42,11 +47,10 @@ export function logEvent(name: EventName, props: Record<string, string | number 
     // Page views go to GA only. Writing one Firestore doc per page view is the fastest way to
     // grow the database bill with no product value; we keep first-party events for actions.
     if (name === "page.viewed.v1") return;
-    void addDoc(collection(db(), "events"), {
-      name,
-      props,
-      createdAt: serverTimestamp(),
-    }).catch(() => undefined);
+    if (assertFirebaseConfigured()) return;
+    void Promise.all([import("firebase/firestore"), import("./firebase")])
+      .then(([{ addDoc, collection, serverTimestamp }, { db }]) => addDoc(collection(db(), "events"), { name, props, createdAt: serverTimestamp() }))
+      .catch(() => undefined);
   } catch {
     // Analytics must never break the product.
   }

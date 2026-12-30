@@ -20,7 +20,7 @@ import { initializeApp, applicationDefault } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 
-const ROLES = ["superadmin", "admin", "moderator", "editor", "analyst"];
+const ROLES = ["superadmin", "admin", "manager", "finance", "community", "moderator", "support", "developer", "analyst", "editor"];
 
 function arg(name) {
   const i = process.argv.indexOf(`--${name}`);
@@ -37,8 +37,10 @@ function hiddenPrompt(question) {
   });
 }
 
-const email = arg("email")?.trim().toLowerCase();
-const username = (arg("username") ?? "").replace(/^@/, "").trim();
+// Automation (CI or a secret manager) can supply these instead of flags and the hidden prompt.
+const envPassword = process.env.ADMIN_PASSWORD;
+const email = (arg("email") ?? process.env.ADMIN_EMAIL)?.trim().toLowerCase();
+const username = (arg("username") ?? process.env.ADMIN_USERNAME ?? "").replace(/^@/, "").trim();
 const roleArg = arg("role");
 const from = arg("from")?.trim().toLowerCase();
 
@@ -62,7 +64,7 @@ if (from && from !== email) {
 try {
   user = await auth.getUserByEmail(email);
   console.log(`Found existing account ${user.uid}.`);
-  const change = (await hiddenPrompt("New password (leave blank to keep the current one): ")).trim();
+  const change = envPassword ?? (await hiddenPrompt("New password (leave blank to keep the current one): ")).trim();
   if (change) {
     if (change.length < 12) throw new Error("Use at least 12 characters for a staff password.");
     await auth.updateUser(user.uid, { password: change });
@@ -70,8 +72,8 @@ try {
   }
 } catch (e) {
   if (e?.code !== "auth/user-not-found") throw e;
-  const password = await hiddenPrompt("Password for the new staff account: ");
-  const again = await hiddenPrompt("Repeat password: ");
+  const password = envPassword ?? (await hiddenPrompt("Password for the new staff account: "));
+  const again = envPassword ?? (await hiddenPrompt("Repeat password: "));
   if (password !== again) throw new Error("Passwords don't match.");
   if (password.length < 12) throw new Error("Use at least 12 characters for a staff password.");
   user = await auth.createUser({ email, password, displayName: username || email.split("@")[0], emailVerified: false });

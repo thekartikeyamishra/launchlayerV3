@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { fetchDemandPosts } from "@/lib/db";
+import { fetchPostsForSearch } from "@/lib/demand-search";
 import type { DemandPost } from "@/lib/types";
 import DemandCard from "./DemandCard";
 import { EmptyState, LinkButton, Skeleton } from "./ui";
@@ -23,8 +23,8 @@ export default function HomeDemand() {
   }, []);
 
   useEffect(() => {
-    void fetchDemandPosts({ sort: "trending" })
-      .then((p) => setTrending(p.posts.slice(0, 4)))
+    void fetchPostsForSearch()
+      .then((p) => setTrending([...p].sort((a, b) => b.voteCount - a.voteCount).slice(0, 4)))
       .catch(() => setTrending([]));
   }, []);
 

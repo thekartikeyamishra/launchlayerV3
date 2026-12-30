@@ -1,0 +1,12 @@
+{
+  "name": "launchlayer",
+  "description": "LaunchLayer AI tools directory (hosted MCP server + skill). Find hand-reviewed AI tools for any task with pricing model, API availability, strengths and limits; read task guides; and see first-hand community stacks of how real people use AI. Read-only, no account or API key needed.",
+  "category": "productivity",
+  "source": {
+    "type": "local",
+    "path": "./external_plugins/launchlayer"
+  },
+  "homepage": "https://launchlayer.me/developers",
+  "keywords": ["launchlayer", "launchlayer.me", "launchlayer ai tools", "launchlayer stacks"],
+  "domains": ["launchlayer.me", "www.launchlayer.me"]
+}

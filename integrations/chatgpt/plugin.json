@@ -1,0 +1,20 @@
+{
+  "name": "launchlayer",
+  "version": "1.1.0",
+  "description": "Find the right AI tool for a task: hand-reviewed listings, task guides, comparisons and first-hand community workflows.",
+  "extensions": {
+    "com.openai.interface": {
+      "displayName": "LaunchLayer",
+      "shortDescription": "Find the right AI tool for any task",
+      "longDescription": "Describe a task in plain language and get hand-reviewed AI tools that do it, with pricing model, API availability, platforms, strengths and limits. Compare tools side by side, read task guides on how to choose, and see first-hand workflows from real people with the outcome they report. Read-only; no account needed.",
+      "developerName": "Kartikeya Mishra",
+      "category": "Productivity",
+      "websiteURL": "https://launchlayer.me",
+      "supportURL": "https://launchlayer.me/contact",
+      "privacyPolicyURL": "https://launchlayer.me/legal/privacy",
+      "termsOfServiceURL": "https://launchlayer.me/legal/terms",
+      "logo": "assets/logo.png",
+      "defaultPrompt": "Find me a free AI tool to summarise long PDFs"
+    }
+  }
+}

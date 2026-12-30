@@ -10,6 +10,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PRO_EVENT, readSeen } from "@/lib/pro-flag";
 import { CONSENT_EVENT, getConsent } from "./ConsentBanner";
 
 const CLIENT = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
@@ -22,7 +23,15 @@ declare global {
 
 export default function AdSlot({ slot, className = "" }: { slot?: string; className?: string }) {
   const [consent, setConsent] = useState<"granted" | "denied" | null>(null);
+  const [pro, setPro] = useState(false);
   const pushed = useRef(false);
+
+  useEffect(() => {
+    const update = () => setPro(readSeen()?.pro === true);
+    update();
+    window.addEventListener(PRO_EVENT, update);
+    return () => window.removeEventListener(PRO_EVENT, update);
+  }, []);
 
   useEffect(() => {
     const update = () => setConsent(getConsent());
@@ -32,7 +41,7 @@ export default function AdSlot({ slot, className = "" }: { slot?: string; classN
   }, []);
 
   useEffect(() => {
-    if (!CLIENT || !slot || consent === null || pushed.current) return;
+    if (!CLIENT || !slot || pro || consent === null || pushed.current) return;
     try {
       window.adsbygoogle = window.adsbygoogle || [];
       if (consent === "denied") window.adsbygoogle.requestNonPersonalizedAds = 1;
@@ -41,9 +50,9 @@ export default function AdSlot({ slot, className = "" }: { slot?: string; classN
     } catch {
       // Ad blockers or a slow script must never break the page.
     }
-  }, [consent, slot]);
+  }, [consent, slot, pro]);
 
-  if (!CLIENT || !slot) return null;
+  if (!CLIENT || !slot || pro) return null;
 
   return (
     <aside aria-label="Advertisement" className={`my-8 ${className}`}>

@@ -45,8 +45,15 @@ export default function EditorialPolicyPage() {
         Spot something wrong? Use “Suggest a correction” on any tool page or <Link href="/contact">contact us</Link>. Corrections are
         free for everyone, including makers.
       </p>
+      <h2 id="articles">How articles are made</h2>
+      <ul>
+        <li>Topics come from questions people ask us, search for on this site, or post on the demand board.</li>
+        <li>Every article lists numbered sources, says what it adds beyond them, and shows when its facts were last checked.</li>
+        <li>An editor reads the final text, confirms they checked it against the sources, and approves that exact version. Any later edit needs a new approval.</li>
+        <li>We say “we tested” only when there is a test record, and we publish that record.</li>
+      </ul>
       <h2 id="ai">Use of AI</h2>
-      <p>We use AI to help draft and check content, but a person reviews every listing and guide before it is published.</p>
+      <p>AI may help outline or draft. Each article says whether it did. AI cannot approve or publish anything here, and a person reviews every listing, guide and article before it goes live.</p>
     </LegalPage>
   );
 }

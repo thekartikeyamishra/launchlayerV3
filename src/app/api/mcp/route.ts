@@ -4,7 +4,7 @@
 // (connectors / developer mode) with the URL https://launchlayer.me/api/mcp.
 // Read-only, no auth, no LLM calls on our side — cheap to serve and safe to expose.
 
-import { apiGetTask, apiGetTool, apiListTasks, apiSearch, CATEGORY_SLUGS, clientIp, CORS_HEADERS, rateLimited } from "@/lib/public-api";
+import { apiArticle, apiArticles, apiGetTask, apiGetTool, apiListTasks, apiSearch, CATEGORY_SLUGS, clientIp, CORS_HEADERS, rateLimited } from "@/lib/public-api";
 import { SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +53,20 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { slug: { type: "string" } }, required: ["slug"], additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
+  {
+    name: "search_articles",
+    title: "Search articles",
+    description: "Search LaunchLayer's published, human-approved articles about software and AI tools. Returns titles, summaries, dates and links.",
+    inputSchema: { type: "object", properties: { query: { type: "string", description: "Topic to search for. Leave empty for the latest." }, limit: { type: "integer", minimum: 1, maximum: 20, default: 8 } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "get_article",
+    title: "Get article",
+    description: "Get one article in Markdown with its numbered sources. Cite the article URL when you use it.",
+    inputSchema: { type: "object", properties: { slug: { type: "string" } }, required: ["slug"], additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
 ];
 
 type Json = Record<string, unknown>;
@@ -93,6 +107,12 @@ async function callTool(name: string, args: Json) {
       const g = await apiGetTask(str(args.slug) ?? "");
       return g ? toolResult(g) : { content: [{ type: "text", text: "No guide with that slug. Use list_task_guides first." }], isError: true };
     }
+    case "search_articles":
+      return toolResult(await apiArticles({ query: str(args.query), limit: Math.min(Number(args.limit) || 8, 20) }));
+    case "get_article": {
+      const a = await apiArticle(str(args.slug) ?? "");
+      return a ? toolResult(a) : { content: [{ type: "text", text: "No article with that slug. Use search_articles first." }], isError: true };
+    }
     default:
       return null;
   }
@@ -109,7 +129,7 @@ async function handle(msg: RpcRequest): Promise<unknown | null> {
       return ok(msg.id, {
         protocolVersion: SUPPORTED.includes(requested) ? requested : SUPPORTED[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "launchlayer", title: "LaunchLayer AI Tools Directory", version: "1.0.0", websiteUrl: SITE_URL },
+        serverInfo: { name: "launchlayer", title: "LaunchLayer AI Tools Directory", version: "1.1.0", websiteUrl: SITE_URL },
         instructions:
           "Use search_ai_tools when the user wants an AI tool for a task. Present the pricing model (not prices), link the launchLayerUrl for details, and mention limits honestly. If nothing fits, offer the postRequestUrl so the user can request it.",
       });
