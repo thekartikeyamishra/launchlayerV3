@@ -6,14 +6,15 @@ Run on 30 December 2026, on Linux with Node 22, from a clean copy of this releas
 | # | What it proves | Before you start | Command | Expected | Result |
 |---|---|---|---|---|---|
 | 1 | Installs exactly, no known vulnerabilities | Node 20.9 or newer | `npm ci` then `npm audit` | 0 vulnerabilities | **Pass** |
-| 2 | Lint, types, unit tests and build | Test 1 | `npm run verify` | No errors | **Pass.** 233 passed, 4 skipped (they need test 3) |
-| 3 | The same code on a real Firestore client | A Firestore emulator on port 8099 | `$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8099"; npm test` | 237 passed | **Pass**, on an open-source emulator, not Google's |
+| 2 | Lint, types, unit tests and build | Test 1 | `npm run verify` | No errors | **Pass.** 249 passed, 4 skipped (they need test 3) |
+| 3 | The same code on a real Firestore client | A Firestore emulator on port 8099 | `$env:FIRESTORE_EMULATOR_HOST="127.0.0.1:8099"; npm test` | 253 passed | **Pass**, on an open-source emulator, not Google's |
 | 4a | The v0.16 and v0.17 journeys: tour, check-up, Plus, stacks, sounds, 3D town, splash, film, 7 screen sizes | As test 4b | `python tests/e2e/growth.py` | 31 passed, 0 page errors | **Pass** |
 | 4c | v0.18 and v0.19: a maker’s product from form to claim, honest votes, daily limits, emergency stop, the day-after question, results, change log, strange searches, account deletion, daily job | As test 4b | `python tests/e2e/failsafe.py` | 17 passed, 0 page errors | **Pass** |
 | 4b | Payments, operations and support in a browser | `LOCAL_STUDIO=1`, empty `.localdata`, `npm run dev`, Python with Playwright, Chrome | `python tests/e2e/platform.py` | 24 passed, 0 page errors | **Pass** |
+| 4d | v0.20: gaps, swiping, needs kept before joining, links, pictures, closing a gap, small screens, less movement | As test 4b | `python tests/e2e/demand.py` | 15 passed, 0 page errors | **Pass** |
 | 5 | The v0.14 studio journeys in a browser | As test 4b | Script not shipped | Finishes | Passed on v0.15. Not repeated |
-| 6 | What crawlers see on every public page | `npm run build`, `npm start` | `npm run seo:audit` | 0 errors | **Pass.** 181 pages, 38 warnings, 0 broken links. See SEO_AUDIT.md |
-| 7 | Accessibility (WCAG 2.2 A and AA rules that a tool can check) | Built and dev servers | axe-core, script not shipped | 0 problems | **Pass.** 41 pages at two widths |
+| 6 | What crawlers see on every public page | `npm run build`, `npm start` | `npm run seo:audit` | 0 errors | **Pass.** 181 pages, 37 warnings, 0 broken links. See SEO_AUDIT.md |
+| 7 | Accessibility (WCAG 2.2 A and AA rules that a tool can check) | Built and dev servers | axe-core, script not shipped | 0 problems | **Pass.** 44 pages at two widths |
 | 8 | Many visitors at once | As test 6 | `npm run load -- 100 10` | No failed requests | **Pass.** 100 people for 10 s: 311 requests a second, no failures. 200 people was run on v0.15 |
 | 9 | Speed on a slow phone | As test 6 | Lighthouse 13.9 | Above 80 | **Pass.** 92 to 99 on five main pages. The 3D town scored 69 without a graphics chip |
 | 9b | Guides already opened work with no connection | As test 6 | Open a tool page twice, switch off the network, reload | The page, or a friendly offline page | **Pass** |
@@ -35,6 +36,17 @@ Home page, seven runs each on a slow-phone setting.
 | Page movement while loading | 0 | 0 |
 
 Also passed: no video request before play, plays to the end, captions, keyboard focus, no JavaScript, missing film file, 320 px screens. The database tests, load test and Lighthouse on other pages were not repeated for v0.17: that code did not change.
+
+## v0.20: Firebase hosting and the demand board
+| What | Result |
+|---|---|
+| Google's adapter (`@apphosting/adapter-nextjs` 14.0.22) builds the site | Pass |
+| The built bundle starts, with public pages marked for Google's network and private ones not | Pass |
+| Speed on a slow phone, 7 runs each | Home 99 to 100. Demand board 96 to 99. A request page 92 to 95 |
+| 30 people being first at the same moment | One request, 30 votes (in memory) |
+| Signed-in screens | Looked at with a temporary stand-in account, which is not in the code |
+
+**Not tested:** a real App Hosting backend, the domain, Cloud Scheduler, the server identity against your real database, and sharing from real phones.
 
 ## v0.19: the maker film and the form
 | | v0.18 | v0.19 |

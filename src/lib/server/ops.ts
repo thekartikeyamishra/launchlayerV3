@@ -34,6 +34,7 @@ export async function overview(store: Store, days: number) {
     allTickets(store), store.list<UsageDay>("aiUsage", { orderBy: "date", limit: 370 }), store.get<CostMonth>("costs", day(0).slice(0, 7)),
     eventTotals(store, days), store.get<{ at: string; failed: string[] }>("counters", "daily"), readWatch(store),
   ]);
+  const happened = (name: string) => events.find((e) => e.name === name)?.count ?? 0;
   const by = new Map(series.map((d) => [d.day, d]));
   const daily = Array.from({ length: days }, (_, i) => { const d = day(days - 1 - i); const x = by.get(d); return { day: d, active: x?.active ?? 0, fresh: x?.fresh ?? 0, clicks: x?.clicks ?? 0 }; });
   const sum = (a: string, b: string, k: "active" | "fresh" | "clicks") => series.filter((d) => d.day >= a && d.day < b).reduce((n, d) => n + d[k], 0);
@@ -52,6 +53,7 @@ export async function overview(store: Store, days: number) {
     ai: { calls: aiCost.reduce((n, x) => n + x.calls, 0), costUsd: known.length === aiCost.length ? known.reduce((n, x) => n + (x.costUsd ?? 0), 0) : null },
     support: supportStats(tickets.filter((t) => t.createdAt >= from)),
     month: { id: month.slice(0, 7), costs: cost, result: marginOf(mInr!, mUsd!, cost?.usdInr ?? null, cost) },
+    loop: { shared: happened("demand post shared"), arrived: happened("need arrived"), joined: happened("need joined") },
     events: events.slice(0, 12), job: job ? { at: job.at, failed: job.failed, late: Date.now() - Date.parse(job.at) > 36 * 3_600_000 } : null,
     down: watched.filter((w) => w.fails >= 3).map((w) => ({ slug: w.slug, name: w.name })), moved: watched.filter((w) => w.movedTo).map((w) => ({ slug: w.slug, name: w.name, to: w.movedTo })),
     partial: orders.length >= 1000 || payments.length >= 1000,

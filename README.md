@@ -1,4 +1,4 @@
-# LaunchLayer: AI tools directory, demand board and editorial studio (v0.19)
+# LaunchLayer: AI tools directory, demand board and editorial studio (v0.20)
 
 **Find the right AI tool for the job — or post the one that doesn't exist yet.**
 Live at https://www.launchlayer.me
@@ -34,6 +34,12 @@ Live at https://www.launchlayer.me
 | Cluttered: 3 overlapping menus, ~90 filter checkboxes, scope creep | 4 nav items, 4 filters, tools-only scope |
 | Stale/dead listings, inconsistent states | "Reviewed" date on every card, `npm run check:links`, honest empty/error states |
 | Nowhere to go when no tool exists | Every miss converts into a demand-board request |
+
+## New in v0.20: Firebase hosting, and a demand board that is never empty or fake
+- Ready for Firebase App Hosting: `apphosting.yaml`, no server key needed, pages kept on Google's network, `npm run host:check`.
+- **This week's five:** gaps counted from our own listings, on cards you can swipe. “I need this” is one real vote.
+- One lamp per confirmed person. At ten, every verified builder is told. Everyone who needed it hears when it is solved.
+- Links that show you how many people came through them, with a picture of the real count.
 
 ## New in v0.19: for people who made something
 - A second film, 53 seconds, in 16:9 and 9:16. On the home page, below the form on `/submit`, and at `/watch/makers`. Nothing loads before play. See `docs/LAUNCH_FILM.md`.
@@ -97,10 +103,10 @@ npm run dev                            # http://localhost:3000
 Before each deploy: `npm run verify` (lint, types, tests, build), then `npm run check:links`.
 After deploy: `npm run check:mcp -- https://www.launchlayer.me`
 
-**Security note:** the old `.env.example` contained your real Firebase web config. Those keys are public by design, but restrict the API key to your domains in Google Cloud Console → APIs & Services → Credentials → HTTP referrers (`launchlayer.me/*`, `*.vercel.app/*`, `localhost:3000/*`).
+**Security note:** the old `.env.example` contained your real Firebase web config. Those keys are public by design, but limit what the API key can do: Google Cloud Console → APIs & Services → Credentials → API restrictions → only Identity Toolkit, Token Service and Cloud Firestore. **Do not add an HTTP referrer restriction:** the server uses this key too, sends no referrer, and public listings and requests would disappear.
 
-## Deploy (Vercel)
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Set all env vars from `.env.example`. In Vercel → Domains make `www.launchlayer.me` primary and redirect `launchlayer.me` to it. Add both to Firebase Auth → Authorized domains. Optional `vercel.json`: `{ "regions": ["bom1"] }`.
+## Deploy (Firebase App Hosting)
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Settings live in `apphosting.yaml`, secrets in Google Secret Manager. After a deployment: `npm run host:check -- https://www.launchlayer.me`.
 
 ## Google Search Console & Bing
 1. Add the property, choose "HTML tag", put the content value in `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` (Bing: `NEXT_PUBLIC_BING_SITE_VERIFICATION`), redeploy, verify.
@@ -151,7 +157,7 @@ Then sign in at `/sign-in` with that email and password and open `/admin`. Add t
 
 ## Telegram bot (optional)
 1. Message **@BotFather** → `/newbot` → copy the token.
-2. In Vercel set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` (server-only — never `NEXT_PUBLIC_`). Redeploy.
+2. Create the secrets `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` and add them to `apphosting.yaml` (never `NEXT_PUBLIC_`). Deploy again.
 3. Locally: `$env:TELEGRAM_BOT_TOKEN="…"; $env:TELEGRAM_WEBHOOK_SECRET="…"; npm run telegram:setup`
 
 WhatsApp is left out on purpose: the official WhatsApp Business Platform needs Meta business verification and charges per conversation, and unofficial WhatsApp bots break WhatsApp's terms. Add it when revenue justifies it. ChatGPT and Claude are already covered by the MCP server.
@@ -168,7 +174,7 @@ The design rule: **no per-visitor work that costs money.**
 | Admin dashboard | Count aggregations, refreshed on demand only | negligible |
 | Fonts, icons, OG image | Self-hosted / generated at build | ₹0 |
 
-Firebase Spark (free) plus Vercel Hobby covers early traffic. Set a **budget alert** in Google Cloud Billing (e.g. ₹500/month) so you are never surprised. If you ever add a paid LLM to Lumi, put it behind a paid plan, a per-user daily cap, and server-side keys. The current version deliberately uses none.
+Firebase App Hosting needs the Blaze plan, but early traffic should fit inside its free amounts (docs/DEPLOYMENT.md). Set a **budget alert** in Google Cloud Billing (e.g. ₹500/month) so you are never surprised. If you ever add a paid LLM to Lumi, put it behind a paid plan, a per-user daily cap, and server-side keys. The current version deliberately uses none.
 
 ## Later
 - Full Hindi site translation (Lumi and search already understand Hindi)

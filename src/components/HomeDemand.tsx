@@ -9,12 +9,14 @@ import Link from "next/link";
 import { fetchPostsForSearch } from "@/lib/demand-search";
 import type { DemandPost } from "@/lib/types";
 import DemandCard from "./DemandCard";
-import { EmptyState, LinkButton, Skeleton } from "./ui";
+import type { DeckGap } from "./GapDeck";
+import Lamps from "./Lamps";
+import { LinkButton, Skeleton } from "./ui";
 import HeroAsk from "./HeroAsk";
 import GettingStarted from "./GettingStarted";
 import { hasDraft } from "@/lib/useDraft";
 
-export default function HomeDemand() {
+export default function HomeDemand({ gaps }: { gaps: DeckGap[] }) {
   const [trending, setTrending] = useState<DemandPost[] | null>(null);
   const [draft, setDraft] = useState(false);
 
@@ -52,17 +54,17 @@ export default function HomeDemand() {
         </div>
         <div>
           <div className="mb-3 flex items-end justify-between">
-            <h3 className="font-display text-base font-semibold">Most-wanted right now</h3>
+            <h3 className="font-display text-base font-semibold">{trending?.length ? "Most needed right now" : "Be the first to ask"}</h3>
             <Link href="/demand" className="text-sm font-medium text-[var(--trust-strong)] hover:underline">All requests →</Link>
           </div>
           {trending === null ? (
             <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
           ) : trending.length === 0 ? (
-            <EmptyState
-              title="Founding cohort is open"
-              body="The board is new. The first requests posted here shape what builders make first — and the history shows who was early."
-              action={<LinkButton href="/demand/new">Post the first request</LinkButton>}
-            />
+            <div className="rounded-2xl bg-[var(--ink)] p-5 text-white">
+              <p className="font-semibold text-[#ffc247]">Missing from our own list this week</p>
+              <ul className="mt-3 divide-y divide-white/15">{gaps.slice(0, 3).map((g) => <li key={g.id}><Link href={`/demand/${g.id}`} prefetch={false} className="block py-3 hover:underline"><span className="font-display text-lg font-bold">{g.title}</span><span className="mt-1.5 flex items-center gap-3 text-sm text-white/75"><Lamps count={g.votes} dark size={14} />Nobody yet</span></Link></li>)}</ul>
+              <Link href="/demand" prefetch={false} className="press mt-3 inline-flex min-h-11 items-center rounded-xl bg-[#ffc247] px-5 font-semibold text-[var(--ink)]">Do you need one of these?</Link>
+            </div>
           ) : (
             <div className="space-y-3">{trending.map((p) => <DemandCard key={p.id} post={p} />)}</div>
           )}

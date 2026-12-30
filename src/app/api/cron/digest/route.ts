@@ -1,5 +1,5 @@
 // File: src/app/api/cron/digest/route.ts
-// Purpose: Weekly digest sender, run daily by Vercel Cron (vercel.json). Each subscriber gets at
+// Purpose: Weekly digest sender, run daily by a timer (docs/DEPLOYMENT.md). Each subscriber gets at
 // most one email per ISO week; daily runs drain the queue within provider limits
 // (DIGEST_MAX_PER_RUN, default 100 = Resend free tier/day).
 // Fail-safes: requires CRON_SECRET; sends nothing unless every legal/email setting is present;
@@ -42,7 +42,7 @@ export async function GET(req: Request) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const dry = new URL(req.url).searchParams.get("dry") === "1";
-  const missing = ["FIREBASE_SERVICE_ACCOUNT", "DIGEST_SECRET", "RESEND_API_KEY", "DIGEST_FROM", "DIGEST_POSTAL_ADDRESS"].filter((k) => !process.env[k]);
+  const missing = ["FIREBASE_SERVICE_ACCOUNT", "DIGEST_SECRET", "RESEND_API_KEY", "DIGEST_FROM", "DIGEST_POSTAL_ADDRESS"].filter((k) => (k === "FIREBASE_SERVICE_ACCOUNT" ? !adminConfigured() : !process.env[k]));
   if (!adminConfigured()) return Response.json({ error: "FIREBASE_SERVICE_ACCOUNT not set", missing }, { status: 503 });
   if (!dry && missing.length) return Response.json({ error: "Digest disabled until all settings are present", missing }, { status: 503 });
 

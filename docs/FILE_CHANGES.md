@@ -1,6 +1,75 @@
-# File changes: your `main` (45eecc3) to v0.16.0, then v0.17.0, v0.18.0 and v0.19.0
+# File changes: your `main` (45eecc3) to v0.16.0, then v0.17.0, v0.18.0, v0.19.0 and v0.20.0
 
 33 created, 72 changed, 5 removed, plus 71 icon and splash images made by `npm run icons`.
+
+## v0.20.0 on top of v0.19.0
+| File | |
+|---|---|
+| `.env.example` | Changed |
+| `.github/workflows/ci.yml` | Changed |
+| `CHANGELOG.md` | Changed |
+| `README.md` | Changed |
+| `apphosting.yaml` | New |
+| `docs/DEPLOYMENT.md` | Changed |
+| `docs/FILE_CHANGES.md` | Changed |
+| `docs/GROWTH.md` | Changed |
+| `docs/KNOWN_LIMITATIONS.md` | Changed |
+| `docs/PLAY_STORE.md` | Changed |
+| `docs/PRODUCTION_READINESS.md` | Changed |
+| `docs/SEO_AUDIT.md` | Changed |
+| `docs/TESTING.md` | Changed |
+| `firebase.json` | Changed |
+| `firestore.rules` | Changed |
+| `next.config.ts` | Changed |
+| `package-lock.json` | Changed |
+| `package.json` | Changed |
+| `scripts/check-host.mjs` | New |
+| `src/app/api/board/route.ts` | Changed |
+| `src/app/api/cron/digest/route.ts` | Changed |
+| `src/app/api/cron/publish/route.ts` | Changed |
+| `src/app/api/health/route.ts` | Changed |
+| `src/app/api/og/need/route.tsx` | New |
+| `src/app/api/ops/[area]/route.ts` | Changed |
+| `src/app/api/v1/demand/[id]/route.ts` | New |
+| `src/app/demand/[id]/DetailClient.tsx` | Changed |
+| `src/app/demand/[id]/page.tsx` | Changed |
+| `src/app/demand/new/page.tsx` | Changed |
+| `src/app/demand/page.tsx` | Changed |
+| `src/app/globals.css` | Changed |
+| `src/app/legal/privacy/page.tsx` | Changed |
+| `src/app/opportunities/page.tsx` | Changed |
+| `src/app/page.tsx` | Changed |
+| `src/app/pulse/page.tsx` | Changed |
+| `src/app/sign-in/page.tsx` | Changed |
+| `src/app/tools/page.tsx` | Changed |
+| `src/components/DemandBoard.tsx` | Changed |
+| `src/components/DemandCard.tsx` | Changed |
+| `src/components/GapDeck.tsx` | New |
+| `src/components/HomeDemand.tsx` | Changed |
+| `src/components/Lamps.tsx` | New |
+| `src/components/NotificationsBell.tsx` | Changed |
+| `src/components/ShareNeed.tsx` | New |
+| `src/components/SharePost.tsx` | Removed |
+| `src/components/ops/Overview.tsx` | Changed |
+| `src/context/AuthContext.tsx` | Changed |
+| `src/lib/analytics.ts` | Changed |
+| `src/lib/db-core.ts` | Changed |
+| `src/lib/db.ts` | Changed |
+| `src/lib/demand-server.ts` | Changed |
+| `src/lib/gaps.ts` | New |
+| `src/lib/help-data.ts` | Changed |
+| `src/lib/needs.ts` | New |
+| `src/lib/public-api.ts` | Changed |
+| `src/lib/server/board.ts` | Changed |
+| `src/lib/server/deck.ts` | New |
+| `src/lib/server/demand-read.ts` | New |
+| `src/lib/server/firebase-admin.ts` | Changed |
+| `src/lib/server/ops.ts` | Changed |
+| `src/lib/types.ts` | Changed |
+| `tests/demand.test.ts` | New |
+| `tests/e2e/demand.py` | New |
+| `tests/failsafe.test.ts` | Changed |
+| `tests/firestore-live.test.ts` | Changed |
 
 ## v0.19.0 on top of v0.18.0
 | File | |

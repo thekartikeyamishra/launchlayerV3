@@ -5,7 +5,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { fetchCategoryStats, fetchDemandPosts } from "@/lib/db";
+import { fetchPostsForSearch } from "@/lib/demand-search";
+import { computeCategoryStats } from "@/lib/demand-stats";
 import type { CategoryStat, DemandPost } from "@/lib/types";
 import DemandCard from "@/components/DemandCard";
 import { EmptyState, LinkButton, Skeleton } from "@/components/ui";
@@ -23,12 +24,10 @@ export default function PulsePage() {
     logEvent("page.viewed.v1", { page: "pulse" });
     void (async () => {
       try {
-        const [newest, s] = await Promise.all([
-          fetchDemandPosts({ sort: "new" }),
-          fetchCategoryStats(),
-        ]);
+        const posts = await fetchPostsForSearch();
+        const s = computeCategoryStats(posts);
         const cutoff = Date.now() / 1000 - WEEK_SECONDS;
-        const thisWeek = newest.posts.filter((p) => (p.createdAt?.seconds ?? 0) >= cutoff);
+        const thisWeek = posts.filter((p) => (p.createdAt?.seconds ?? 0) >= cutoff);
         setWeekPosts(thisWeek);
         setTopThisWeek([...thisWeek].sort((a, b) => b.voteCount - a.voteCount).slice(0, 5));
         setStats(s.filter((c) => c.demandPosts > 0).slice(0, 5));
@@ -89,7 +88,7 @@ export default function PulsePage() {
             <h2 id="pulse-people" className="font-display mb-4 text-lg font-bold">Most active requesters this week</h2>
             {(() => {
               const counts = new Map<string, number>();
-              for (const p of weekPosts) counts.set(p.authorName, (counts.get(p.authorName) ?? 0) + 1);
+              for (const p of weekPosts) if (!p.id.startsWith("gap-")) counts.set(p.authorName, (counts.get(p.authorName) ?? 0) + 1);
               const top = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
               return top.length === 0 ? (
                 <p className="text-sm text-[var(--muted)]">Post a request this week and your name leads this list in Monday&apos;s Pulse.</p>

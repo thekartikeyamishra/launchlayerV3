@@ -5,7 +5,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { fetchCategoryStats, fetchDemandPosts } from "@/lib/db";
+import { fetchPostsForSearch } from "@/lib/demand-search";
+import { computeCategoryStats } from "@/lib/demand-stats";
 import type { CategoryStat, DemandPost } from "@/lib/types";
 import DemandCard from "@/components/DemandCard";
 import { EmptyState, LinkButton, Skeleton } from "@/components/ui";
@@ -20,12 +21,9 @@ export default function OpportunitiesPage() {
     logEvent("page.viewed.v1", { page: "opportunities" });
     void (async () => {
       try {
-        const [s, page] = await Promise.all([
-          fetchCategoryStats(),
-          fetchDemandPosts({ sort: "trending" }),
-        ]);
-        setStats(s);
-        setUnclaimed(page.posts.filter((p) => p.claimCount === 0).slice(0, 6));
+        const posts = await fetchPostsForSearch();
+        setStats(computeCategoryStats(posts));
+        setUnclaimed(posts.filter((p) => p.claimCount === 0).sort((a, b) => b.voteCount - a.voteCount).slice(0, 6));
       } catch {
         setError("Opportunity data couldn't load. Refresh to try again.");
         setStats([]);

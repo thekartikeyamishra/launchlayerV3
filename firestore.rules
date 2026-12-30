@@ -107,11 +107,12 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       match /votes/{voterId} {
-        allow read: if true;
+        // Who voted is nobody else's business. The count is on the request itself.
+        allow read: if signedIn() && request.auth.uid == voterId;
         allow write: if false;
       }
       match /follows/{followerId} {
-        allow read: if true;
+        allow read: if signedIn() && request.auth.uid == followerId;
         allow write: if false;
       }
       match /comments/{commentId} {

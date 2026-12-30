@@ -3,6 +3,7 @@
 // SEO: the unfiltered list is indexable; search and filter permutations are noindex,follow
 // so thin parameter pages never dilute the site (Google thin-content / AdSense low-value).
 
+import { clientIp } from "@/lib/public-api";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -59,7 +60,7 @@ export default async function ToolsPage({ searchParams }: Props) {
     const h = await headers();
     const prefetch = h.has("next-router-prefetch") || h.get("purpose") === "prefetch";
     const bot = /bot|crawl|spider|slurp|preview|headless/i.test(h.get("user-agent") ?? "bot");
-    const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+    const ip = clientIp({ headers: h });
     if (!prefetch && !bot) after(async () => { await recordSearch(await getStore(), q, results.length, ip).catch(() => undefined); });
   }
   const pageCount = Math.max(1, Math.ceil(results.length / PAGE));

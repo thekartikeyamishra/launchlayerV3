@@ -45,6 +45,7 @@ function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
   const maker = params.get("for") === "maker";
+  const need = params.get("for") === "need";
   const rawNext = params.get("next") ?? "/";
   // Only allow same-site relative redirects — never absolute URLs.
   const nextPath = /^\/(?![/\\])/.test(rawNext) ? rawNext : "/";
@@ -115,7 +116,7 @@ function SignInForm() {
   return (
     <div className="mx-auto max-w-sm">
       <div className="flex items-center gap-4"><LumiFace mood={mode === "signup" ? "hello" : "happy"} size={72} body /><h1 className="font-display text-2xl font-bold">{mode === "signin" ? "Welcome back" : "Join free"}</h1></div>
-      {mode === "signup" && <p className="mt-3 text-[var(--muted)]">{local > 0 ? `The ${local === 1 ? "tool" : `${local} tools`} you saved will move to your account. ` : ""}{maker ? "One free account, and your product goes to a person to read. What you typed is waiting for you. No card." : "Keep your tools and notes on every device. No card, no spam: we email you only what you ask for."}</p>}
+      {mode === "signup" && <p className="mt-3 text-[var(--muted)]">{local > 0 ? `The ${local === 1 ? "tool" : `${local} tools`} you saved will move to your account. ` : ""}{maker ? "One free account, and your product goes to a person to read. What you typed is waiting for you. No card." : need ? "Only confirmed people are counted, so the numbers mean something. What you tapped or typed is waiting. No card." : "Keep your tools and notes on every device. No card, no spam: we email you only what you ask for."}</p>}
       <Button variant="secondary" onClick={google} disabled={busy} className="mt-6 w-full py-3">Continue with Google</Button>
       <p className="mt-5 flex items-center gap-3 text-sm text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--line)] after:h-px after:flex-1 after:bg-[var(--line)]">or use your email</p>
 

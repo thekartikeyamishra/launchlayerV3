@@ -176,9 +176,9 @@ export function rateLimited(ip: string, perMinute = 120): boolean {
   return false;
 }
 
-/** Vercel sets x-forwarded-for itself, so visitors cannot forge it there. */
-export function clientIp(req: Request): string {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "anon";
+/** Vercel writes x-forwarded-for itself. App Hosting passes on what a visitor wrote there, and gives the true address in its own header. */
+export function clientIp(req: { headers: Pick<Headers, "get"> }): string {
+  const ip = (process.env.K_SERVICE && process.env.FIREBASE_CONFIG ? req.headers.get("x-fah-client-ip")?.trim() : "") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "anon";
   // One home connection holds billions of IPv6 addresses, so the limit applies to the first half.
   if (!ip.includes(":") || ip.includes(".")) return ip;
   const [head = "", tail] = ip.split("::");

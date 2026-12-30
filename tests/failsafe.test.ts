@@ -32,14 +32,14 @@ describe("honest counts", () => {
   it("one person is one vote, however often or fast they press", async () => {
     const id = await addPost(store, actor("ann"), post);
     await Promise.all(Array.from({ length: 50 }, () => setMember(store, actor("bob"), id, "votes", true)));
-    expect((await store.get<P>("demandPosts", id))!.voteCount).toBe(1);
+    expect((await store.get<P>("demandPosts", id))!.voteCount).toBe(2);
     await Promise.all(Array.from({ length: 5 }, () => setMember(store, actor("bob"), id, "votes", false)));
-    expect((await store.get<P>("demandPosts", id))!.voteCount).toBe(0);
+    expect((await store.get<P>("demandPosts", id))!.voteCount).toBe(1);
   });
   it("a hundred people at once make a hundred votes", async () => {
     const id = await addPost(store, actor("ann"), post);
     await Promise.all(Array.from({ length: 100 }, (_, i) => setMember(store, actor(`u${i}`), id, "votes", true)));
-    expect((await store.get<P>("demandPosts", id))!.voteCount).toBe(100);
+    expect((await store.get<P>("demandPosts", id))!.voteCount).toBe(101);
   });
   it("saves count once, and leave with the account", async () => {
     for (let i = 0; i < 3; i++) await setSaved(store, actor("bob"), { slug: "canva", name: "Canva" }, true);
@@ -90,7 +90,7 @@ describe("abuse", () => {
     await expect(answerOutcome(store, "bad", "gamma", "yes")).rejects.toThrow(/suspended/);
     await expect(addComment(store, actor("new", { emailVerified: false }), id, "hi")).rejects.toThrow(/Confirm your email/);
     expect(await store.get("userQuota", "bad")).toBeNull();
-    expect((await store.get<P>("demandPosts", id))!.voteCount).toBe(0);
+    expect((await store.get<P>("demandPosts", id))!.voteCount).toBe(1);
   });
   it("only the author can take a request down, and nobody can vote on it afterwards", async () => {
     const id = await addPost(store, actor("ann"), post);

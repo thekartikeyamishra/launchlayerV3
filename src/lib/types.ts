@@ -72,7 +72,7 @@ export interface CategoryStat {
 
 export interface AppNotification {
   id: string;
-  type: "claim" | "comment" | "listing";
+  type: "claim" | "comment" | "listing" | "joined" | "solution" | "ten" | "closed";
   postId: string;
   postTitle: string;
   actorName: string;

@@ -1,13 +1,15 @@
 # Production readiness
 
-30 December 2026, v0.19.0. "Ready" means built and tested here. It does not mean proven with your live accounts, which could not be reached from the build environment.
+30 December 2026, v0.20.0. "Ready" means built and tested here. It does not mean proven with your live accounts, which could not be reached from the build environment.
 
 **Verdict: ready for a preview deployment today. Launch without payments after docs/CHECKLIST.md passes. Turn payments on only after the test-mode run in docs/PAYMENTS.md.**
 
 | Area | State | What is left |
 |---|---|---|
-| Public site, search, guides | Ready | Set the site address in Vercel. The live site still says `launchlayer.example.com` |
-| Search visibility | Ready | 0 errors on 180 pages. Submit the sitemap. About 20 titles are still over 65 characters |
+| Public site, search, guides | Ready | Deploy (DEPLOYMENT.md). When last seen, the live site said `launchlayer.example.com` |
+| Search visibility | Ready | 0 errors on 181 pages. Submit the sitemap. About 20 titles are still over 65 characters |
+| Firebase hosting | Built with Google's own tool and run here | Create the backend, timers and domain, then `npm run host:check` |
+| Demand board, gaps, links | Ready | Verify a few real builders by hand, or there is nobody to tell at ten |
 | Operations dashboard | Ready | Try it with your real account |
 | Stacks, Circles, digest | Rebuilt and tested here | See KNOWN_LIMITATIONS.md. Dry-run the digest before turning it on |
 | Lumi, tour, check-up, 3D town | Ready | Try them on two real phones |

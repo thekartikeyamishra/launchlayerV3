@@ -53,8 +53,8 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("Firestore client", () => 
     // simultaneous writes that Google's database is documented to serialise. Simultaneous votes are
     // tested against the in-memory store in failsafe.test.ts.
     for (const a of [...votes, votes[0]!, votes[0]!]) await setMember(store, a, id, "votes", true);
-    expect(await store.get(`demandPosts`, id)).toMatchObject({ voteCount: 12 });
-    expect(await store.list(`demandPosts/${id}/votes`)).toHaveLength(12);
+    expect(await store.get(`demandPosts`, id)).toMatchObject({ voteCount: 13 });
+    expect(await store.list(`demandPosts/${id}/votes`)).toHaveLength(13);
     expect((await store.get<{ createdAt: { toDate(): Date } }>("demandPosts", id))!.createdAt.toDate()).toBeInstanceOf(Date);
     await setMember(store, votes[0]!, id, "votes", false);
     expect(await store.get(`demandPosts/${id}/votes`, votes[0]!.uid)).toBeNull();

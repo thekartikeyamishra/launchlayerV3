@@ -4,8 +4,29 @@
     "indexes": "firestore.indexes.json"
   },
   "emulators": {
-    "auth": { "port": 9099 },
-    "firestore": { "port": 8080 },
-    "ui": { "enabled": true }
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": true
+    }
+  },
+  "apphosting": {
+    "backendId": "launchlayer",
+    "rootDir": "/",
+    "ignore": [
+      "node_modules",
+      ".git",
+      ".next",
+      ".localdata",
+      ".apphosting",
+      "backups",
+      "firebase-debug.log",
+      "firebase-debug.*.log",
+      ".env*"
+    ]
   }
 }

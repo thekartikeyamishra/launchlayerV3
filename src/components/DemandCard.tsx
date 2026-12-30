@@ -33,7 +33,7 @@ export default function DemandCard({ post }: { post: DemandPost }) {
           </h3>
           <p className="mt-1 line-clamp-2 text-sm text-[var(--muted)]">{post.description}</p>
           <p className="mt-2 text-xs text-[var(--muted)]">
-            by {post.authorName} · {timeAgo(post.createdAt)} · {post.commentCount} comment{post.commentCount === 1 ? "" : "s"}
+            {post.id.startsWith("gap-") ? post.authorName : `by ${post.authorName}`} · {timeAgo(post.createdAt)} · {post.commentCount} comment{post.commentCount === 1 ? "" : "s"}
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-center rounded-lg border border-[var(--line)] px-3 py-2 tabular-nums" aria-label={`${post.voteCount} votes`}>

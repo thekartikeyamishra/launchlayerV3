@@ -4,11 +4,19 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { countUnreadNotifications, fetchNotifications, markAllNotificationsRead } from "@/lib/db";
 import type { AppNotification } from "@/lib/types";
+
+const about = (n: AppNotification) => <span className="font-medium text-[var(--trust-strong)]">{n.postTitle}</span>;
+const LINES: Partial<Record<AppNotification["type"], (n: AppNotification) => ReactNode>> = {
+  joined: (n) => <>{n.actorName} {n.actorName === "1" ? "person" : "people"} came through your link and also need {about(n)}</>,
+  solution: (n) => <><span className="font-semibold">{n.actorName}</span> offered a solution for something you need: {about(n)}</>,
+  ten: (n) => <>{n.actorName} people need this, and builders are being told: {about(n)}</>,
+  closed: (n) => <>Something you needed is now listed. <span className="font-semibold">{n.actorName}</span> does it: {about(n)}</>,
+};
 
 export default function NotificationsBell() {
   const { user } = useAuth();
@@ -89,7 +97,7 @@ export default function NotificationsBell() {
                     onClick={() => setOpen(false)}
                     className="block rounded-lg p-3 text-sm hover:bg-[var(--bg)]"
                   >
-                    {n.type === "listing" ? <><span className="font-semibold">{n.postTitle}</span> {n.actorName === "live" ? "is live on LaunchLayer. See its page and claim it." : "was sent back. Read why, fix it, and send it again."}</> : <><span className="font-semibold">{n.actorName}</span>{" "}
+                    {LINES[n.type] ? LINES[n.type]!(n) : n.type === "listing" ? <><span className="font-semibold">{n.postTitle}</span> {n.actorName === "live" ? "is live on LaunchLayer. See its page and claim it." : "was sent back. Read why, fix it, and send it again."}</> : <><span className="font-semibold">{n.actorName}</span>{" "}
                     {n.type === "claim" ? "built a solution for" : "commented on"}{" "}
                     <span className="font-medium text-[var(--trust-strong)]">{n.postTitle}</span></>}
                   </Link>

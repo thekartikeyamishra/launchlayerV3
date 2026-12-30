@@ -38,8 +38,8 @@ function Body({ days }: { days: number }) {
   return (
     <>
       {(!d.job || d.job.late || d.job.failed.length > 0 || d.down.length > 0 || d.moved.length > 0) && <section aria-labelledby="o-attention" className="rounded-2xl bg-[#fff4d6] p-5"><h2 id="o-attention" className={h}>Needs a look</h2><ul className="mt-2 list-disc space-y-1 pl-5">
-        {!d.job && <li>The daily check has not run yet. It checks payments, scheduled articles and tool websites. Set CRON_SECRET in Vercel and redeploy.</li>}
-        {d.job?.late && <li>The daily check has not run for more than 36 hours. Look at Vercel, Cron Jobs.</li>}
+        {!d.job && <li>The daily check has not run yet. It checks payments, scheduled articles and tool websites. Set CRON_SECRET and the three timers (docs/DEPLOYMENT.md).</li>}
+        {d.job?.late && <li>The daily check has not run for more than 36 hours. Look at Cloud Scheduler, or Cron Jobs if you are on Vercel.</li>}
         {d.job && d.job.failed.length > 0 && <li>Part of the last daily check failed: {d.job.failed.join(", ")}. The other parts finished.</li>}
         {d.down.map((t) => <li key={t.slug}>The site of <a href={`/tools/${t.slug}`} className="font-medium underline">{t.name}</a> did not answer three times in a row. Check it, then hide or fix the listing.</li>)}
         {d.moved.map((t) => <li key={t.slug}><a href={`/tools/${t.slug}`} className="font-medium underline">{t.name}</a> now leads to {t.to}. Check that it is the same product.</li>)}
@@ -60,6 +60,10 @@ function Body({ days }: { days: number }) {
             <dl className={grid}><Figure label="Monthly recurring" value={money(x.mrr, x.currency)} note={`${money(x.arr, x.currency)} a year`} /><Figure label="Subscribers" value={n(x.subscribers)} /><Figure label="Received, less refunds" value={money(x.net, x.currency)} note={`${money(p.net, x.currency)} before`} /><Figure label="Refunded" value={money(x.refunded, x.currency)} note={x.gross ? `${pct(x.refunded / x.gross)} of sales` : undefined} /><Figure label="Per paying person" value={d.arppu[i]!.value === null ? "—" : money(d.arppu[i]!.value!, x.currency)} /><Figure label="Failed payments" value={n(x.failed)} note={x.failed + x.payments ? pct(x.failed / (x.failed + x.payments)) : undefined} /><Figure label="Disputes" value={n(x.disputed)} /><Figure label="Payment fees" value={money(x.fees, x.currency)} note={x.feesUnknown ? `${x.feesUnknown} not reported yet` : undefined} /></dl></div>;
         })}
         <dl className={grid}><Figure label="Lost subscribers" value={d.churn.rate === null ? "—" : pct(d.churn.rate)} note={d.churn.rate === null ? "No subscribers at the start" : `${d.churn.lost} of ${d.churn.atStart}`} /><Figure label="AI calls" value={n(d.ai.calls)} note={d.ai.costUsd === null ? "Set prices to see cost" : `$${d.ai.costUsd.toFixed(2)}`} /></dl>
+      </section>
+      <section aria-labelledby="o-loop"><h2 id="o-loop" className={h}>Does sharing bring people?</h2>
+        <dl className={grid}><Figure label="Requests shared" value={n(d.loop.shared)} /><Figure label="Came through a shared link" value={n(d.loop.arrived)} /><Figure label="Of those, joined in" value={n(d.loop.joined)} note={d.loop.arrived ? pct(d.loop.joined / d.loop.arrived) : undefined} /><Figure label="People for every 10 shares" value={d.loop.shared ? ((d.loop.joined / d.loop.shared) * 10).toFixed(1) : "—"} /></dl>
+        <p className="mt-3 max-w-2xl text-sm text-[var(--muted)]">Growth feeds itself only when each new person brings at least one more. If few arrive, work on the words people send. If many arrive and few join, work on the request page. Visitors who block analytics may be missing, so treat these as a direction.</p>
       </section>
       {d.events.length > 0 && <section aria-labelledby="o-events"><h2 id="o-events" className={h}>What people did</h2><dl className={grid}>{d.events.map((e) => <Figure key={e.name} label={e.name} value={n(e.count)} />)}</dl><p className="mt-3 max-w-2xl text-sm text-[var(--muted)]">Totals only. No names, addresses or searches are kept.</p></section>}
       <section aria-labelledby="o-margin"><h2 id="o-margin" className={h}>What is left this month</h2>

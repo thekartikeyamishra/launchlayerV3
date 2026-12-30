@@ -15,19 +15,14 @@ import {
   query,
   serverTimestamp,
   setDoc,
-  startAfter,
   Timestamp,
   updateDoc,
   where,
   type DocumentSnapshot,
-  type QueryConstraint,
 } from "firebase/firestore";
 import { db } from "./firebase";
 import type {
   AppNotification,
-  CategoryStat,
-  DemandClaim,
-  DemandComment,
   DemandPost,
   Report,
   SavedTool,
@@ -38,7 +33,6 @@ import type {
 import { asRole, type StaffRole } from "./roles";
 import type { DemandPostInput, ToolReviewInput, ToolSubmissionInput } from "./schemas";
 
-const PAGE_SIZE = 20;
 
 function postFromSnap(snap: DocumentSnapshot): DemandPost {
   const d = snap.data() ?? {};
@@ -109,39 +103,6 @@ const board = async <T>(body: object): Promise<T> => (await import("./community-
 
 export const createDemandPost = async (post: DemandPostInput): Promise<string> => (await board<{ id: string }>({ action: "post", post })).id;
 
-export interface PostPage {
-  posts: DemandPost[];
-  cursor: DocumentSnapshot | null;
-  hasMore: boolean;
-}
-
-export async function fetchDemandPosts(opts: {
-  category?: string;
-  sort: "trending" | "new";
-  cursor?: DocumentSnapshot | null;
-}): Promise<PostPage> {
-  const constraints: QueryConstraint[] = [where("status", "==", "active")];
-  if (opts.category) constraints.push(where("category", "==", opts.category));
-  constraints.push(
-    opts.sort === "trending" ? orderBy("voteCount", "desc") : orderBy("createdAt", "desc"),
-  );
-  if (opts.cursor) constraints.push(startAfter(opts.cursor));
-  constraints.push(limit(PAGE_SIZE + 1));
-
-  const snap = await getDocs(query(collection(db(), "demandPosts"), ...constraints));
-  const docs = snap.docs.slice(0, PAGE_SIZE);
-  return {
-    posts: docs.map(postFromSnap),
-    cursor: docs.length > 0 ? (docs[docs.length - 1] ?? null) : null,
-    hasMore: snap.docs.length > PAGE_SIZE,
-  };
-}
-
-export async function fetchDemandPost(id: string): Promise<DemandPost | null> {
-  const snap = await getDoc(doc(db(), "demandPosts", id));
-  return snap.exists() ? postFromSnap(snap) : null;
-}
-
 export async function fetchMyPosts(uid: string): Promise<DemandPost[]> {
   const snap = await getDocs(
     query(collection(db(), "demandPosts"), where("authorId", "==", uid), orderBy("createdAt", "desc"), limit(50)),
@@ -151,55 +112,18 @@ export async function fetchMyPosts(uid: string): Promise<DemandPost[]> {
 
 // ---------- votes & follows ----------
 
-export const setVote = (id: string, on: boolean) => board<{ on: boolean; count: number }>({ action: "vote", id, on });
+export interface Mark { on: boolean; count: number; code: string; brought: number }
+export const setVote = (id: string, on: boolean, from = "") => board<Mark>(on && id.startsWith("gap-") ? { action: "need", id, from } : { action: "vote", id, on, from });
+export const fetchMyMark = (id: string) => board<{ voted: boolean; followed: boolean; code: string; brought: number }>({ action: "mine", id });
 export const setFollow = (id: string, on: boolean) => board<{ on: boolean; count: number }>({ action: "follow", id, on });
 
 export const withdrawPost = (id: string) => board({ action: "withdraw", id });
 
-export async function hasMembership(postId: string, sub: "votes" | "follows", uid: string): Promise<boolean> {
-  const snap = await getDoc(doc(db(), "demandPosts", postId, sub, uid));
-  return snap.exists();
-}
-
 // ---------- comments ----------
-
-export async function fetchComments(postId: string): Promise<DemandComment[]> {
-  const snap = await getDocs(
-    query(collection(db(), "demandPosts", postId, "comments"), orderBy("createdAt", "asc"), limit(200)),
-  );
-  return snap.docs.map((s) => {
-    const d = s.data();
-    return {
-      id: s.id,
-      authorId: String(d.authorId ?? ""),
-      authorName: String(d.authorName ?? ""),
-      body: String(d.body ?? ""),
-      createdAt: d.createdAt ?? null,
-    };
-  });
-}
 
 export const addComment = (id: string, body: string) => board<{ id: string }>({ action: "comment", id, body });
 
 // ---------- claims ----------
-
-export async function fetchClaims(postId: string): Promise<DemandClaim[]> {
-  const snap = await getDocs(
-    query(collection(db(), "demandPosts", postId, "claims"), orderBy("createdAt", "desc"), limit(100)),
-  );
-  return snap.docs.map((s) => {
-    const d = s.data();
-    return {
-      id: s.id,
-      creatorId: String(d.creatorId ?? ""),
-      creatorName: String(d.creatorName ?? ""),
-      title: String(d.title ?? ""),
-      description: String(d.description ?? ""),
-      listingUrl: String(d.listingUrl ?? ""),
-      createdAt: d.createdAt ?? null,
-    };
-  });
-}
 
 export const addClaim = (id: string, claim: { title: string; description: string; listingUrl: string }) => board<{ id: string }>({ action: "claim", id, claim });
 
@@ -265,15 +189,6 @@ export async function lookupUsers(term: string): Promise<Array<{ uid: string; pr
 // ---------- reports ----------
 
 export const reportContent = (targetType: Report["targetType"], targetPath: string, targetLabel: string, reason: string) => board({ action: "report", targetType, targetPath, targetLabel: targetLabel.slice(0, 120), reason });
-
-// ---------- opportunity stats (client-side aggregation, v1 scale) ----------
-
-/** Category demand/supply stats — served from a CDN-cached API (one read per 15 min, not per visitor). */
-export async function fetchCategoryStats(): Promise<CategoryStat[]> {
-  const res = await fetch("/api/v1/demand/stats");
-  if (!res.ok) throw new Error("stats unavailable");
-  return ((await res.json()) as { stats: CategoryStat[] }).stats;
-}
 
 // ---------- admin ----------
 

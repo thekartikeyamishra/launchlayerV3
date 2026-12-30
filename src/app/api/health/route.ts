@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 let last = { at: 0, ok: false, job: "" };
 
 export async function GET() {
-  const version = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local";
+  const version = process.env.K_REVISION ?? process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local";
   const headers = { "Cache-Control": "no-store" };
   if (!storeReady()) return Response.json({ status: "degraded", database: "not configured", version }, { headers });
   // One database read every 60 seconds at most, however often this is called.

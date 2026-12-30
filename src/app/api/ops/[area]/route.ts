@@ -2,6 +2,7 @@
 // Purpose: Every operations action, each with its own server-checked permission.
 import { revalidateTag } from "next/cache";
 import { z } from "zod";
+import { hasServiceAccount } from "@/lib/server/firebase-admin";
 import { revenue, type Order, type Payment } from "@/lib/billing/logic";
 import { PRODUCTS, SKUS } from "@/lib/billing/plans";
 import { TOOLS_TAG } from "@/lib/directory";
@@ -51,7 +52,7 @@ const GETS: Record<string, Handler> = {
     })));
     const set = (k: string) => Boolean(process.env[k]);
     // Whether a setting exists, never its value.
-    const env = ["NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_FIREBASE_API_KEY", "FIREBASE_SERVICE_ACCOUNT", "CRON_SECRET", "INDEXNOW_KEY", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", planEnv("razorpay", "maker_pro_monthly"), planEnv("razorpay", "maker_pro_yearly"), "PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_WEBHOOK_ID", planEnv("paypal", "maker_pro_monthly"), planEnv("paypal", "maker_pro_yearly"), "WEB_RISK_API_KEY", "NEXT_PUBLIC_ADSENSE_CLIENT", "NEXT_PUBLIC_ADSENSE_SLOT_TOOL", "NEXT_PUBLIC_ADSENSE_SLOT_TASK", "NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE", "NEXT_PUBLIC_GA_MEASUREMENT_ID"].map((k) => ({ name: k, set: set(k) }));
+    const env = ["NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_FIREBASE_API_KEY", "FIREBASE_SERVICE_ACCOUNT", "CRON_SECRET", "INDEXNOW_KEY", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", planEnv("razorpay", "maker_pro_monthly"), planEnv("razorpay", "maker_pro_yearly"), "PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_WEBHOOK_ID", planEnv("paypal", "maker_pro_monthly"), planEnv("paypal", "maker_pro_yearly"), "WEB_RISK_API_KEY", "NEXT_PUBLIC_ADSENSE_CLIENT", "NEXT_PUBLIC_ADSENSE_SLOT_TOOL", "NEXT_PUBLIC_ADSENSE_SLOT_TASK", "NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE", "NEXT_PUBLIC_GA_MEASUREMENT_ID"].map((k) => ({ name: k, set: k === "FIREBASE_SERVICE_ACCOUNT" ? hasServiceAccount() : set(k) }));
     const mode = { razorpay: process.env.RAZORPAY_KEY_ID?.startsWith("rzp_live_") ? "live" : set("RAZORPAY_KEY_ID") ? "test" : "off", paypal: set("PAYPAL_CLIENT_ID") ? (process.env.PAYPAL_ENV === "live" ? "live" : "sandbox") : "off" };
     return { dbMs, events, errors, plans, env, mode, flags: Object.entries(FLAGS).map(([id, about]) => ({ id, about, on: flags[id as keyof typeof FLAGS] })), memoryMb: Math.round(process.memoryUsage().heapUsed / 1e6), node: process.version, sim: isLocalStudio() };
   }],

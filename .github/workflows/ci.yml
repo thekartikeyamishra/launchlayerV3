@@ -1,4 +1,4 @@
-# Checks every push and pull request. Vercel does the deploying; make "check" a required status in
+# Checks every push and pull request. The host does the deploying; make "check" a required status in
 # GitHub (Settings, Branches) so a failing build cannot be merged. No secrets are needed here.
 name: CI
 on:

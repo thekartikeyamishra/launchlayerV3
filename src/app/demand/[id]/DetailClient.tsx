@@ -11,10 +11,7 @@ import { useAuth } from "@/context/AuthContext";
 import {
   addClaim,
   addComment,
-  fetchClaims,
-  fetchComments,
-  fetchDemandPost,
-  hasMembership,
+  fetchMyMark,
   setFollow,
   setVote,
 } from "@/lib/db";
@@ -26,91 +23,86 @@ import { logEvent } from "@/lib/analytics";
 import { consumeJustPosted, markMission } from "@/lib/missions";
 import { leavingUrl } from "@/lib/safety/links";
 import ReportButton from "@/components/ReportButton";
-import SharePost from "@/components/SharePost";
-import { Button, EmptyState, ErrorNote, Field, Pill, Skeleton, TextArea, TextInput, VerifiedBadge } from "@/components/ui";
+import Lamps from "@/components/Lamps";
+import ShareNeed from "@/components/ShareNeed";
+import { TELL_AT } from "@/lib/gaps";
+import { addNeed, loadNeeds, NEEDS_EVENT, rememberFrom, type Mark } from "@/lib/needs";
+import type { Thread } from "@/lib/server/demand-read";
+import { sfx } from "@/lib/sfx";
+import { Button, ErrorNote, Field, Pill, TextArea, TextInput, VerifiedBadge } from "@/components/ui";
 
-export default function DetailClient({ id }: { id: string }) {
+export default function DetailClient({ id, initial }: { id: string; initial: Thread }) {
   const { user, profile } = useAuth();
   const router = useRouter();
 
-  const [post, setPost] = useState<DemandPost | null | undefined>(undefined);
-  const [comments, setComments] = useState<DemandComment[]>([]);
-  const [claims, setClaims] = useState<DemandClaim[]>([]);
-  const [voted, setVoted] = useState(false);
+  const [post, setPost] = useState(initial.post as unknown as DemandPost);
+  const [comments, setComments] = useState(initial.comments as unknown as DemandComment[]);
+  const [claims, setClaims] = useState(initial.claims as unknown as DemandClaim[]);
+  const [mark, setMark] = useState<{ code: string; brought: number } | null>(null);
   const [followed, setFollowed] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [from, setFrom] = useState("");
   const [commentBody, setCommentBody] = useState("");
   const [claimForm, setClaimForm] = useState({ title: "", description: "", listingUrl: "" });
   const [claimOpen, setClaimOpen] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
+  const voted = mark !== null;
 
-  const load = useCallback(async () => {
-    try {
-      const p = await fetchDemandPost(id);
-      setPost(p);
-      if (p) {
-        const [c, cl] = await Promise.all([fetchComments(id), fetchClaims(id)]);
-        setComments(c);
-        setClaims(cl);
-      }
-    } catch {
-      setError("This post couldn't be loaded. Refresh to try again.");
-      setPost(null);
-    }
+  const load = useCallback(async (after = false) => {
+    const res = await fetch(`/api/v1/demand/${id}${after ? `?after=${Date.now()}` : ""}`);
+    if (!res.ok) return;
+    const t = (await res.json()) as Thread;
+    setPost(t.post as unknown as DemandPost);
+    setComments(t.comments as unknown as DemandComment[]);
+    setClaims(t.claims as unknown as DemandClaim[]);
   }, [id]);
 
   useEffect(() => {
     logEvent("page.viewed.v1", { page: "demand_detail" });
+    const c = rememberFrom(id);
+    if (c && !sessionStorage.getItem(`ll.seen.${id}`)) { sessionStorage.setItem(`ll.seen.${id}`, "1"); logEvent("need.arrived.v1"); }
+     
+    setFrom(c);
     setCelebrate(consumeJustPosted());
-    void load();
-  }, [load]);
+    setWaiting(loadNeeds().some((n) => n.id === id));
+     
+    // The page may be a minute old. What is on screen stays if this fails.
+    void load().catch(() => undefined);
+    const counted = (e: Event) => { const m = (e as CustomEvent<Map<string, Mark>>).detail.get(id); if (!m) return; setWaiting(false); setMark(m); setPost((p) => ({ ...p, voteCount: m.count })); sfx("celebrate"); if (c) logEvent("need.joined.v1"); };
+    window.addEventListener(NEEDS_EVENT, counted);
+    return () => window.removeEventListener(NEEDS_EVENT, counted);
+  }, [id, load]);
 
   useEffect(() => {
-    if (!user) { setVoted(false); setFollowed(false); return; }
-    void (async () => {
-      try {
-        const [v, f] = await Promise.all([
-          hasMembership(id, "votes", user.uid),
-          hasMembership(id, "follows", user.uid),
-        ]);
-        setVoted(v);
-        setFollowed(f);
-      } catch { /* non-blocking */ }
-    })();
+    if (!user) return;
+    void fetchMyMark(id).then((m) => { setMark(m.voted ? { code: m.code, brought: m.brought } : null); setFollowed(m.followed); }).catch(() => undefined);
   }, [id, user]);
 
-  if (post === undefined) return <Skeleton className="h-96" />;
-  if (post === null || post.status !== "active") {
-    return (
-      <EmptyState
-        title="This demand post isn't available"
-        body="It may have been removed by moderation or the link may be wrong."
-        action={<Link className="text-sm font-semibold text-[var(--trust-strong)] hover:underline" href="/demand">Back to the board</Link>}
-      />
-    );
-  }
-
   const onVote = async () => {
-    if (!user) { router.push(`/sign-in?next=/demand/${id}`); return; }
-    if (!user.emailVerified) {
-      setError("Votes count only from verified accounts — that's what keeps demand signals real. Verify your email from the Account page, then vote.");
+    setError("");
+    if (!user) {
+      addNeed({ id, title: post.title, from });
+      setWaiting(true); sfx("happy"); logEvent("need.tapped.v1");
       return;
     }
-    setError("");
-    const previous = { voted, count: post.voteCount };
-    const nextVoted = !voted;
-    setVoted(nextVoted);
-    setPost({ ...post, voteCount: post.voteCount + (nextVoted ? 1 : -1) });
+    if (!user.emailVerified) { addNeed({ id, title: post.title, from }); setWaiting(true); setError("Confirm your email and this is counted by itself. Only confirmed people count, which keeps the number true."); return; }
+    const before = { mark, count: post.voteCount };
+    const on = !voted;
+    setMark(on ? { code: "", brought: 0 } : null);
+    setPost((p) => ({ ...p, voteCount: p.voteCount + (on ? 1 : -1) }));
+    if (on) sfx("celebrate");
     try {
-      const { on: result, count } = await setVote(post.id, nextVoted);
-      setPost({ ...post, voteCount: count });
-      if (result) markMission("voted");
-      logEvent(result ? "demand_post.voted.v1" : "demand_post.unvoted.v1", { category: post.category });
+      const m = await setVote(id, on, from);
+      setPost((p) => ({ ...p, voteCount: m.count }));
+      setMark(m.on ? { code: m.code, brought: m.brought } : null);
+      if (m.on) { markMission("voted"); if (from) logEvent("need.joined.v1"); }
+      logEvent(m.on ? "demand_post.voted.v1" : "demand_post.unvoted.v1", { category: post.category });
     } catch (e) {
-      setVoted(previous.voted);
-      setPost({ ...post, voteCount: previous.count });
-      setError(say(e, "Your vote didn't save. Try again."));
+      setMark(before.mark);
+      setPost((p) => ({ ...p, voteCount: before.count }));
+      setError(say(e, "That did not save. Try again."));
     }
   };
 
@@ -148,7 +140,7 @@ export default function DetailClient({ id }: { id: string }) {
       await addComment(post.id, parsed.data.body);
       logEvent("demand_comment.created.v1", { category: post.category });
       setCommentBody("");
-      await load();
+      await load(true);
     } catch (e) {
       setError(say(e, "Your comment couldn't be posted. Try again."));
     } finally {
@@ -168,7 +160,7 @@ export default function DetailClient({ id }: { id: string }) {
       logEvent("demand_claim.created.v1", { category: post.category });
       setClaimForm({ title: "", description: "", listingUrl: "" });
       setClaimOpen(false);
-      await load();
+      await load(true);
     } catch (e) {
       setError(say(e, "Your solution couldn't be attached. Try again."));
     } finally {
@@ -182,37 +174,37 @@ export default function DetailClient({ id }: { id: string }) {
         <div className="anim-pop rounded-xl border border-[var(--trust)]/30 bg-[var(--trust)]/5 p-4" role="status">
           <p className="font-display text-sm font-bold text-[var(--trust-strong)]">Your request is live on the board.</p>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            Creators watching this category can now see it. Every vote it collects is a real
-            signal of demand — share the link to gather more.
+            You are its first lamp. Send it to one person who has the same problem.
           </p>
         </div>
       )}
       <article>
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone="neutral">{post.category}</Pill>
-          <Pill tone="neutral">{BUDGET_LABELS[post.budgetBand]}</Pill>
+          {post.budgetBand !== "unspecified" && <Pill tone="neutral">{BUDGET_LABELS[post.budgetBand]}</Pill>}
           {post.urgency !== "exploring" && <Pill tone="demand">{URGENCY_LABELS[post.urgency]}</Pill>}
         </div>
         <h1 className="font-display mt-3 text-2xl font-bold leading-snug">{post.title}</h1>
-        <p className="mt-1 text-sm text-[var(--muted)]">Requested by {post.authorName}</p>
+        <p className="mt-1 text-sm text-[var(--muted)]">{id.startsWith("gap-") ? post.authorName : `Requested by ${post.authorName}`}</p>
         <p className="mt-4 whitespace-pre-wrap text-[15px] leading-relaxed">{post.description}</p>
         {post.tags.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2">
             {post.tags.map((t) => (<Pill key={t} tone="neutral">#{t}</Pill>))}
           </div>
         )}
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Button onClick={onVote} variant={voted ? "secondary" : "primary"} aria-pressed={voted}>
-            {voted ? "Voted" : "I need this too"} · <span className="tabular-nums">{post.voteCount}</span>
-          </Button>
-          <Button onClick={onFollow} variant="secondary" aria-pressed={followed}>
-            {followed ? "Following" : "Follow"} · <span className="tabular-nums">{post.followCount}</span>
-          </Button>
+        {initial.closedBy && <p className="mt-5 rounded-2xl bg-[var(--trust)]/10 p-4 font-medium">Found one: <Link href={`/tools/${initial.closedBy.slug}`} className="font-semibold text-[var(--trust-strong)] underline underline-offset-4">{initial.closedBy.name}</Link> does this and is in our list now.</p>}
+        <div className="mt-6 rounded-2xl bg-[var(--ink)] p-5 text-white">
+          <Lamps count={post.voteCount} waiting={waiting && !voted} dark size={21} />
+          <p className="mt-3 font-display text-lg font-bold tabular-nums" aria-live="polite">{post.voteCount === 0 ? "Nobody has asked for this yet" : `${post.voteCount} ${post.voteCount === 1 ? "person needs" : "people need"} this`}</p>
+          <p className="mt-1 text-sm text-white/75">{post.voteCount >= TELL_AT ? "Every builder we have verified has been told." : `One lamp for each confirmed person. At ${TELL_AT}, every builder we have verified is told.`}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {waiting && !user ? <Link href={`/sign-in?mode=signup&for=need&next=${encodeURIComponent(`/demand/${id}`)}`} className="press inline-flex min-h-12 items-center rounded-xl bg-[#ffc247] px-6 font-semibold text-[var(--ink)]">Join free to be counted</Link>
+              : <button type="button" onClick={() => void onVote()} aria-pressed={voted} className={`press min-h-12 rounded-xl px-6 font-semibold ${voted ? "border border-white/35" : "bg-[#ffc247] text-[var(--ink)]"}`}>{voted ? "You need this. Undo?" : from ? "I need this too" : "I need this"}</button>}
+            <button type="button" onClick={onFollow} aria-pressed={followed} className="press min-h-12 rounded-xl border border-white/35 px-5 font-semibold">{followed ? "Following" : "Just follow"}</button>
+          </div>
+          {waiting && !user && <p className="anim-rise mt-3 text-sm text-white/75">Saved on this device. You will also hear when someone builds it or we list it.</p>}
         </div>
-        <MilestoneMeter voteCount={post.voteCount} />
-        <div className="mt-4">
-          <SharePost postId={post.id} title={post.title} voteCount={post.voteCount} />
-        </div>
+        {(voted || post.voteCount > 0) && <div className="mt-4"><ShareNeed id={post.id} title={post.title} count={post.voteCount} code={mark?.code ?? ""} brought={mark?.brought ?? 0} /></div>}
         {error && <div className="mt-4"><ErrorNote message={error} /></div>}
         <div className="mt-4">
           <ReportButton targetType="demandPost" targetPath={`demandPosts/${post.id}`} targetLabel={post.title} />
@@ -252,7 +244,7 @@ export default function DetailClient({ id }: { id: string }) {
 
         {claims.length === 0 ? (
           <p className="mt-3 text-sm text-[var(--muted)]">
-            No solutions yet — this request is an open opportunity for creators.
+            Nothing yet. If you built something that does this, offer it here.
           </p>
         ) : (
           <ul className="mt-4 space-y-3">
@@ -301,30 +293,6 @@ export default function DetailClient({ id }: { id: string }) {
           </p>
         )}
       </section>
-    </div>
-  );
-}
-
-const MILESTONES = [10, 25, 50, 100, 250, 500];
-
-function MilestoneMeter({ voteCount }: { voteCount: number }) {
-  const next = MILESTONES.find((m) => m > voteCount);
-  if (!next || voteCount === 0) return null;
-  const pct = Math.min(100, Math.round((voteCount / next) * 100));
-  return (
-    <div className="mt-5 max-w-sm">
-      <div className="flex items-baseline justify-between text-xs text-[var(--muted)]">
-        <span className="tabular-nums">
-          <strong className="text-[var(--ink)]">{voteCount}</strong> of {next} votes to the next milestone
-        </span>
-        <span className="tabular-nums">{pct}%</span>
-      </div>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--line)]" role="progressbar" aria-valuenow={voteCount} aria-valuemin={0} aria-valuemax={next} aria-label="Votes toward next milestone">
-        <div className="progress-fill h-full rounded-full bg-[var(--demand)]" style={{ width: `${pct}%` }} />
-      </div>
-      <p className="mt-1.5 text-xs text-[var(--muted)]">
-        Milestones are real vote counts — share this request with people who genuinely need it.
-      </p>
     </div>
   );
 }

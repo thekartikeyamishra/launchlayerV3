@@ -15,6 +15,7 @@ import Sponsored from "@/components/Sponsored";
 import LaunchFilm from "@/components/LaunchFilm";
 import AppDownload from "@/components/AppDownload";
 import PointerGlow from "@/components/PointerGlow";
+import { thisWeek } from "@/lib/server/deck";
 import { getAllTools, TASKS, TOOL_CATEGORIES, toolsForTask } from "@/lib/directory";
 import { listPublished } from "@/lib/server/published";
 import { SITE_URL } from "@/lib/site";
@@ -51,7 +52,7 @@ const FAQ = [
 ];
 
 export default async function HomePage() {
-  const [tools, published] = await Promise.all([getAllTools(), listPublished()]);
+  const [tools, published, { gaps }] = await Promise.all([getAllTools(), listPublished(), thisWeek()]);
   const latest = published.slice(0, 3);
   const picks = PICKS.map((s) => tools.find((t) => t.slug === s)).filter((t) => t !== undefined);
   // One free or free-plan answer per job, chosen in the same order as the guide.
@@ -196,7 +197,7 @@ export default async function HomePage() {
         <Link href="/editorial-policy" className="mt-8 inline-block text-sm font-semibold text-white underline-offset-4 hover:underline">Read our editorial &amp; ranking policy →</Link>
       </section>
 
-      <HomeDemand />
+      <HomeDemand gaps={gaps} />
 
       {/* Categories */}
       <section aria-labelledby="cat-heading">

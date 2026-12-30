@@ -34,6 +34,20 @@ The product must be useful to one person alone, before any crowd.
 5. **One city first:** Prayagraj or Bengaluru. Open a second Circle after the first has met.
 
 ## How one person brings another
+**The demand board loop (v0.20).**
+1. Someone sees five real gaps and taps “I need this”. No account yet.
+2. They join, because only confirmed people are counted. Their lamp lights.
+3. “8 more, and every verified builder is told.” Now they have a reason of their own to send it to someone with the same problem.
+4. The friend sees a picture with the real count, and taps once.
+5. The sharer is told “1 person came through your link”. When it is solved, everyone is told, and comes back.
+
+*Measure:* Operations → Overview → “Does sharing bring people?”. It grows by itself only when each new person brings at least one more. Nobody can promise that. Real loops are often far below it, and then sharing makes other work cheaper instead of replacing it.
+
+*What you must do by hand:* verify a few real builders (Admin → Users) before the first request reaches ten, or there is nobody to tell. Send this week's five to people who do those jobs, one at a time. Add a tool yourself when you find one that closes a gap: that sends the first “we found it” message, which is the moment people learn to trust the board.
+
+*What was left out on purpose:* prizes for inviting, invented requests, invented counts, countdowns, and access to anyone's contacts.
+
+**The stack loop.**
 Check your stack → share the link → a friend sees tools, not prices → “Do yours overlap?” → they check theirs. Track `stack.shared.v1` and visits to `/my-stack`.
 *It works if* 10 shares bring 2 or more new check-ups. Below that, improve the picture and the first line before anything else.
 

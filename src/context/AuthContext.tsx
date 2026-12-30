@@ -67,6 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setRole(null);
         }
         setLoading(false);
+        // Needs tapped before joining are counted now, once the address is confirmed.
+        try { if (u?.emailVerified && window.localStorage.getItem("ll.needs.v1")) void import("@/lib/needs").then((m) => m.flushNeeds()); } catch { /* storage is optional */ }
       });
     }).catch(() => setLoading(false));
     return () => { gone = true; stop(); };

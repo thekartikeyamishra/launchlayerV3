@@ -4,7 +4,7 @@
 
 import type * as Core from "./db-core";
 
-export type { PostPage, StaffMember, HealthCounts, Suspension } from "./db-core";
+export type { StaffMember, HealthCounts, Suspension } from "./db-core";
 export { fetchPostsForSearch, searchPosts, slugify } from "./demand-search";
 
 const core = () => import("./db-core");
@@ -14,23 +14,18 @@ export const getUserProfile: typeof Core.getUserProfile = async (...a) => (await
 export const requestVerifiedCreator: typeof Core.requestVerifiedCreator = async (...a) => (await core()).requestVerifiedCreator(...a);
 export const isAdmin: typeof Core.isAdmin = async (...a) => (await core()).isAdmin(...a);
 export const createDemandPost: typeof Core.createDemandPost = async (...a) => (await core()).createDemandPost(...a);
-export const fetchDemandPosts: typeof Core.fetchDemandPosts = async (...a) => (await core()).fetchDemandPosts(...a);
-export const fetchDemandPost: typeof Core.fetchDemandPost = async (...a) => (await core()).fetchDemandPost(...a);
 export const fetchMyPosts: typeof Core.fetchMyPosts = async (...a) => (await core()).fetchMyPosts(...a);
+export const fetchMyMark: typeof Core.fetchMyMark = async (...a) => (await core()).fetchMyMark(...a);
 export const setVote: typeof Core.setVote = async (...a) => (await core()).setVote(...a);
 export const setFollow: typeof Core.setFollow = async (...a) => (await core()).setFollow(...a);
 export const withdrawPost: typeof Core.withdrawPost = async (...a) => (await core()).withdrawPost(...a);
-export const hasMembership: typeof Core.hasMembership = async (...a) => (await core()).hasMembership(...a);
-export const fetchComments: typeof Core.fetchComments = async (...a) => (await core()).fetchComments(...a);
 export const addComment: typeof Core.addComment = async (...a) => (await core()).addComment(...a);
-export const fetchClaims: typeof Core.fetchClaims = async (...a) => (await core()).fetchClaims(...a);
 export const addClaim: typeof Core.addClaim = async (...a) => (await core()).addClaim(...a);
 export const fetchNotifications: typeof Core.fetchNotifications = async (...a) => (await core()).fetchNotifications(...a);
 export const countUnreadNotifications: typeof Core.countUnreadNotifications = async (...a) => (await core()).countUnreadNotifications(...a);
 export const markAllNotificationsRead: typeof Core.markAllNotificationsRead = async (...a) => (await core()).markAllNotificationsRead(...a);
 export const lookupUsers: typeof Core.lookupUsers = async (...a) => (await core()).lookupUsers(...a);
 export const reportContent: typeof Core.reportContent = async (...a) => (await core()).reportContent(...a);
-export const fetchCategoryStats: typeof Core.fetchCategoryStats = async (...a) => (await core()).fetchCategoryStats(...a);
 export const fetchOpenReports: typeof Core.fetchOpenReports = async (...a) => (await core()).fetchOpenReports(...a);
 export const resolveReport: typeof Core.resolveReport = async (...a) => (await core()).resolveReport(...a);
 export const removeDemandPost: typeof Core.removeDemandPost = async (...a) => (await core()).removeDemandPost(...a);

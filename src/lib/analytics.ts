@@ -45,6 +45,9 @@ export const EVENTS = [
   "film.finished.v1",
   "checkback.answered.v1",
   "tool.submit_join.v1",
+  "need.tapped.v1",
+  "need.arrived.v1",
+  "need.joined.v1",
   "film.cta_clicked.v1",
   "tool.saved_on_device.v1",
 ] as const;

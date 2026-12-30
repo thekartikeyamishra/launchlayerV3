@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.20.0 (30 December 2026)
+
+### Added
+- **Firebase App Hosting:** `apphosting.yaml`, a deployment guide with your domain, three free timers, and `npm run host:check`, which tests a live site from outside. The server uses Google's own identity, so no key file is needed.
+- **This week's five:** swipeable cards of gaps counted from our own listings. No invented requests.
+- “I need this” without an account. It waits on the device and is counted after joining.
+- Lamps, one per confirmed person. At ten, every verified builder is told.
+- Personal links that show how many people came through them, with WhatsApp, copy and a picture of the real count.
+- Messages when someone joins through your link, offers a solution, or a new listing closes the gap.
+- Operations: “Does sharing bring people?”
+
+### Changed
+- The person who posts a request counts as its first vote.
+- Requests can be written before joining, like the listing form.
+- The board, request pages and Pulse read one shared copy instead of reading the database in every visitor's browser. A popular link costs a few reads a minute.
+- Request pages are in the HTML, so search engines and link previews see them.
+
+### Fixed
+- **Who voted on what was readable by anyone.** The new database rules close it.
+- Deleting an account now removes its votes and follows too.
+- README advised a key restriction that would have made public listings disappear.
+- Wording and checks that assumed Vercel.
+
+### You must do
+Deploy the site first, then the rules: `npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID`.
+
 ## 0.19.0 (30 December 2026)
 
 ### Added

@@ -34,7 +34,7 @@ Google can reject apps that only wrap a website. Add something that needs the ap
 ## Release steps
 1. Deploy the website and finish docs/CHECKLIST.md. Most changes reach the app with no new version.
 2. Upload a new version only if the shell, icon, permissions or target Android version changed.
-3. In `android/app/build.gradle`, raise `versionCode` by 1 and set `versionName "0.19.0"`. Check the target API level that Play Console asks for.
+3. In `android/app/build.gradle`, raise `versionCode` by 1 and set `versionName "0.20.0"`. Check the target API level that Play Console asks for.
 4. Build a signed bundle:
 ```powershell
 npx cap sync android

@@ -1,6 +1,6 @@
 {
   "name": "launchlayer",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,6 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "check:links": "node scripts/check-links.mjs",
+    "host:check": "node scripts/check-host.mjs",
     "check:mcp": "node scripts/check-mcp.mjs",
     "licenses": "npx --yes license-checker-rseidelsohn --production --excludePrivatePackages --summary",
     "backup": "node scripts/backup.mjs",

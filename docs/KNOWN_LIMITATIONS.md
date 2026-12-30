@@ -4,7 +4,11 @@
 
 **Database:** tested with the real Firestore client against an open-source emulator, not Google's. That emulator does not keep simultaneous changes apart, so votes arriving at the same moment were tested in memory, and rely on Google's documented transactions in production. **`firestore.rules` changed in v0.18 and has not been run through Google's emulator.**
 
-- Scheduled articles publish once a day, because of the free cron limit.
+- **Firebase App Hosting was not deployed from here.** Google's own build tool built the site and I ran the result, but a real backend, the domain, the timers and the server identity need your account. Google's version table did not list Next.js 16 when I read it (30 December 2026), so treat its support as a preview.
+- A change is seen at once by the server that made it. Another server, or Google's network, can show a copy up to 5 minutes old, and the list of requests up to 30.
+- “Missing from our list” is about our list. A tool may exist that we have not added.
+- Someone with several confirmed addresses can still light several lamps.
+- Scheduled articles publish once a day, because the daily timer runs once.
 - The duplicate check covers your own articles only.
 - Topic grouping compares words, not meaning, so synonyms may need a manual merge.
 - Lists stop at 1,000 records.

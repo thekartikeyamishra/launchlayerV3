@@ -49,6 +49,11 @@ const ts = (v?: V) => {
 };
 
 export async function fetchActivePosts(max: number): Promise<PublicPost[]> {
+  if (process.env.NODE_ENV === "development" && process.env.LOCAL_STUDIO === "1") {
+    const [{ getStore }, { toPost }] = await Promise.all([import("./server/store"), import("./server/demand-read")]);
+    const rows = await (await getStore()).list<Record<string, unknown> & { _id: string }>("demandPosts", { withId: true });
+    return rows.filter((r) => r.status === "active").map((r) => toPost(r._id, r)).sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)).slice(0, max);
+  }
   if (!PROJECT_ID || !API_KEY) return [];
   const got = await readPool();
   if (got) lastGood = got;

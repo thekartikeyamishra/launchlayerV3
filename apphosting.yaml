@@ -1,0 +1,47 @@
+# Firebase App Hosting. Costs and steps: docs/DEPLOYMENT.md
+# Nothing secret is written here. Lines with "secret:" name a value kept in Google Secret Manager.
+runConfig:
+  # Zero servers when nobody is here, so an idle site costs nothing. A free timer keeps one awake (see docs).
+  minInstances: 0
+  # A ceiling on the bill. Raise it when real traffic needs more.
+  maxInstances: 5
+  concurrency: 80
+  cpu: 1
+  # 512 MB, the default, is too little for this site under load.
+  memoryMiB: 1024
+
+env:
+  - variable: HOST_PLATFORM
+    value: firebase
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_SITE_URL
+    value: https://www.launchlayer.me
+    availability: [BUILD, RUNTIME]
+  # The Firebase web settings fill themselves in when a web app is linked to the backend.
+  # The server uses the backend's own identity, so FIREBASE_SERVICE_ACCOUNT is not needed.
+
+  # Needed for the daily jobs. Create it first: npx firebase-tools apphosting:secrets:set CRON_SECRET
+  - variable: CRON_SECRET
+    secret: CRON_SECRET
+    availability: [RUNTIME]
+
+  # Take away the "#" for each one you use, after creating it the same way.
+  # A line here without its secret stops the whole deployment.
+  # - variable: INDEXNOW_KEY
+  #   secret: INDEXNOW_KEY
+  #   availability: [RUNTIME]
+  # - variable: RAZORPAY_KEY_ID
+  #   secret: RAZORPAY_KEY_ID
+  #   availability: [RUNTIME]
+  # - variable: RAZORPAY_KEY_SECRET
+  #   secret: RAZORPAY_KEY_SECRET
+  #   availability: [RUNTIME]
+  # - variable: RAZORPAY_WEBHOOK_SECRET
+  #   secret: RAZORPAY_WEBHOOK_SECRET
+  #   availability: [RUNTIME]
+  # - variable: RESEND_API_KEY
+  #   secret: RESEND_API_KEY
+  #   availability: [RUNTIME]
+  # - variable: DIGEST_SECRET
+  #   secret: DIGEST_SECRET
+  #   availability: [RUNTIME]
