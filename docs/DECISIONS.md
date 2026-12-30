@@ -13,6 +13,14 @@
 | PostgreSQL migration | REJECT for now | Cost and risk with no measured need |
 | Community posts, votes, reputation | DEFER | The demand board and reviews already do this. Wait for activity |
 | Maker Pro and sponsored placements | IMPLEMENT NOW, done | You asked for payments. Neither changes ranking. Off until keys are set |
+| Plus: one payment a year, no renewal | IMPLEMENT NOW, done | Small fees, nothing to forget, works with UPI |
+| Lumi's 20 moods, sounds, splash, 3D town | IMPLEMENT NOW, done | Asked for. No media files, and 3D loads only on its own page |
+| Countdown timers, “3 people are looking”, made-up scarcity | REJECT | You asked for fear of missing out. Invented pressure is a listed dark pattern in India's 2023 guidelines and breaks store rules. Real numbers are shown instead |
+| Cash or credit for invites | DEFER | Attracts fake accounts. Sharing a stack already gives the other person something useful |
+| Ask the next day whether a tool worked | IMPLEMENT NOW, done | The one thing neither a list nor an AI has. See MOATS.md |
+| Daily check and dated change log | IMPLEMENT NOW, done | Cannot be made afterwards |
+| A paid AI model answering visitors | REJECT for now | Rules answer 99% of prepared and 80% of unseen wording at no cost. Revisit if people report bad answers |
+| Reading competitors' or makers' prices automatically | DEFER | Breaks some sites' terms and goes wrong often |
 | Paying to be listed or to rank | REJECT | Breaks the promise the site is built on |
 | Daily picks from chosen interests | IMPLEMENT NOW, done | A useful result in a few seconds, with no account |
 | Streaks, countdowns, guilt messages | REJECT | They create pressure, not value |

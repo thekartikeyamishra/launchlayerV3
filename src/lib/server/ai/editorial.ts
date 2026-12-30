@@ -3,6 +3,7 @@
 // Neither can approve, publish, fetch pages, or change anything but the draft it was asked for.
 
 import "server-only";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { analyseBody } from "@/lib/content/markdown";
 import { briefSchema, KIND_LABELS, type Article, type Brief, type Opportunity } from "@/lib/content/types";
@@ -42,8 +43,16 @@ const block = (name: string, body: string) => `<material name="${name}">\n${fenc
 async function run(store: Store, uid: string, task: string, system: string, user: string, maxTokens: number, tier: "small" | "large"): Promise<AiResult> {
   if (!aiConfigured()) throw new UserError("No AI provider is connected. Add a key on the server, or write this part yourself: everything else works without AI.", 409);
   const estimate = Math.ceil((system.length + user.length) / 3) + maxTokens;
+  // The same request again within ten minutes (a double click, or a page that lost its connection)
+  // gets the answer already paid for.
+  const key = createHash("sha256").update(`${tier}|${maxTokens}|${system}|${user}`).digest("hex");
+  const slot = `${uid}__${task}`;
+  const kept = await store.get<{ key: string; at: number; result: AiResult }>("aiLast", slot);
+  if (kept?.key === key && Date.now() - kept.at < 600_000) return kept.result;
   try {
-    return await withBudget(store, { uid, task, estimate }, () => generate({ system, user, maxTokens, tier }));
+    const result = await withBudget(store, { uid, task, estimate, tier }, () => generate({ system, user, maxTokens, tier }));
+    await store.set("aiLast", slot, { key, at: Date.now(), result }).catch(() => undefined);
+    return result;
   } catch (e) {
     if (e instanceof AiError) throw new UserError(`${e.message} Your work is unchanged.`, 502);
     throw e;

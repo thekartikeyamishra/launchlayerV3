@@ -64,6 +64,9 @@ export const toolSubmissionSchema = z.object({
     .max(1200),
   category: z.enum(TOOL_CATEGORY_SLUGS, { message: "Choose a category." }),
   pricing: z.enum(["free", "freemium", "paid", "free-trial"]),
+  /** The jobs it does. Without them a listing can be found by name, but not by need. */
+  tasks: z.array(z.string().regex(/^[a-z0-9-]{1,60}$/)).min(1, "Choose at least one job it does.").max(4, "Choose up to 4. The ones it does best."),
+  usesAi: z.boolean(),
   isMaker: z.boolean(),
 });
 

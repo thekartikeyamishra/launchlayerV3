@@ -46,6 +46,9 @@ export function useDraft<T extends Record<string, unknown>>(key: string, value: 
     return () => clearTimeout(id);
   }, [value, storageKey, isEmpty]);
 
+  /** Save now, before leaving the page. The timer may not have run yet. */
+  const keep = () => { try { if (!isEmpty(value)) window.localStorage.setItem(storageKey, JSON.stringify({ at: Date.now(), v: value })); } catch { /* best effort */ } };
+
   const clear = () => {
     try {
       window.localStorage.removeItem(storageKey);
@@ -55,7 +58,7 @@ export function useDraft<T extends Record<string, unknown>>(key: string, value: 
     setRestored(false);
   };
 
-  return { restored, clear, dismiss: () => setRestored(false) };
+  return { restored, clear, keep, dismiss: () => setRestored(false) };
 }
 
 /** True if this device has an unfinished draft for `key` (used for "finish your request" nudges). */

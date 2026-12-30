@@ -15,27 +15,34 @@ export const limits = (env: Env = process.env) => ({
   callsPerDay: int(env.AI_DAILY_CALLS, 40),
   callsPerUser: int(env.AI_DAILY_CALLS_PER_USER, 20),
   tokensPerDay: int(env.AI_DAILY_TOKENS, 400_000),
+  tokensPerMonth: int(env.AI_MONTHLY_TOKENS, 4_000_000),
   concurrent: 2,
 });
 
 /** Cost is reported only when you supply your provider's current prices. It is never guessed. */
-export function costOf(input: number, output: number, env: Env = process.env): number | null {
-  const i = Number(env.AI_PRICE_INPUT_PER_MTOK);
-  const o = Number(env.AI_PRICE_OUTPUT_PER_MTOK);
-  if (!env.AI_PRICE_INPUT_PER_MTOK || !env.AI_PRICE_OUTPUT_PER_MTOK || !Number.isFinite(i) || !Number.isFinite(o)) return null;
+export function costOf(input: number, output: number, env: Env = process.env, tier: "small" | "large" = "large"): number | null {
+  // Briefs use a cheaper model than drafts, so each can have its own price.
+  const pi = (tier === "small" && env.AI_PRICE_SMALL_INPUT_PER_MTOK) || env.AI_PRICE_INPUT_PER_MTOK;
+  const po = (tier === "small" && env.AI_PRICE_SMALL_OUTPUT_PER_MTOK) || env.AI_PRICE_OUTPUT_PER_MTOK;
+  const i = Number(pi);
+  const o = Number(po);
+  if (!pi || !po || !Number.isFinite(i) || !Number.isFinite(o)) return null;
   return Math.round(((input * i + output * o) / 1e6) * 1e6) / 1e6;
 }
 
 const empty = (date: string): UsageDay => ({ id: date, date, calls: 0, failed: 0, reservedTokens: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, byUser: {}, byTask: {}, costUsd: null });
 let running = 0;
 
-export async function withBudget<T extends { inputTokens: number; outputTokens: number; cachedTokens: number }>(store: Store, who: { uid: string; task: string; estimate: number }, call: () => Promise<T>, env: Env = process.env, now = new Date()): Promise<T> {
+export async function withBudget<T extends { inputTokens: number; outputTokens: number; cachedTokens: number }>(store: Store, who: { uid: string; task: string; estimate: number; tier?: "small" | "large" }, call: () => Promise<T>, env: Env = process.env, now = new Date()): Promise<T> {
   const lim = limits(env);
   if (running >= lim.concurrent) throw new UserError("Two AI drafts are already running. Try again in a minute.", 429);
   running++;
   const date = now.toISOString().slice(0, 10);
   try {
     let refusal = "";
+    // The month is only read here: it is the last line of defence, not an exact count.
+    const month = (await store.get<{ tokens: number }>("aiMonths", date.slice(0, 7)))?.tokens ?? 0;
+    if (month + who.estimate > lim.tokensPerMonth) throw new UserError("This month's AI budget is used up. You can write by hand, or raise AI_MONTHLY_TOKENS.", 429);
     await store.tx<UsageDay>("aiUsage", date, (cur) => {
       const d = cur ?? empty(date);
       refusal = "";
@@ -47,15 +54,23 @@ export async function withBudget<T extends { inputTokens: number; outputTokens: 
     });
     if (refusal) throw new UserError(refusal, 429);
     let out: T | null = null;
+    let billed = 0;
     try {
       out = await call();
       return out;
+    } catch (e) {
+      // A call that timed out was probably still charged for, so it still uses up the budget.
+      if ((e as { maybeBilled?: boolean }).maybeBilled) billed = who.estimate;
+      throw e;
     } finally {
+      const used = out ? out.inputTokens + out.outputTokens : billed;
+      if (used) await store.tx<{ tokens: number }>("aiMonths", date.slice(0, 7), (c) => ({ tokens: (c?.tokens ?? 0) + used }));
       await store.tx<UsageDay>("aiUsage", date, (cur) => {
         const d = cur ?? empty(date);
-        const inputTokens = d.inputTokens + (out?.inputTokens ?? 0);
+        const inputTokens = d.inputTokens + (out?.inputTokens ?? billed);
+        const add = costOf(out?.inputTokens ?? billed, out?.outputTokens ?? 0, env, who.tier);
         const outputTokens = d.outputTokens + (out?.outputTokens ?? 0);
-        return { ...d, failed: d.failed + (out ? 0 : 1), reservedTokens: Math.max(0, d.reservedTokens - who.estimate), inputTokens, outputTokens, cachedTokens: d.cachedTokens + (out?.cachedTokens ?? 0), costUsd: costOf(inputTokens, outputTokens, env) };
+        return { ...d, failed: d.failed + (out ? 0 : 1), reservedTokens: Math.max(0, d.reservedTokens - who.estimate), inputTokens, outputTokens, cachedTokens: d.cachedTokens + (out?.cachedTokens ?? 0), costUsd: add === null || (d.costUsd === null && d.inputTokens > 0) ? null : Math.round(((d.costUsd ?? 0) + add) * 1e6) / 1e6 };
       });
     }
   } finally {

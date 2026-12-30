@@ -37,6 +37,13 @@ function Body({ days }: { days: number }) {
   const c = d.month.result;
   return (
     <>
+      {(!d.job || d.job.late || d.job.failed.length > 0 || d.down.length > 0 || d.moved.length > 0) && <section aria-labelledby="o-attention" className="rounded-2xl bg-[#fff4d6] p-5"><h2 id="o-attention" className={h}>Needs a look</h2><ul className="mt-2 list-disc space-y-1 pl-5">
+        {!d.job && <li>The daily check has not run yet. It checks payments, scheduled articles and tool websites. Set CRON_SECRET in Vercel and redeploy.</li>}
+        {d.job?.late && <li>The daily check has not run for more than 36 hours. Look at Vercel, Cron Jobs.</li>}
+        {d.job && d.job.failed.length > 0 && <li>Part of the last daily check failed: {d.job.failed.join(", ")}. The other parts finished.</li>}
+        {d.down.map((t) => <li key={t.slug}>The site of <a href={`/tools/${t.slug}`} className="font-medium underline">{t.name}</a> did not answer three times in a row. Check it, then hide or fix the listing.</li>)}
+        {d.moved.map((t) => <li key={t.slug}><a href={`/tools/${t.slug}`} className="font-medium underline">{t.name}</a> now leads to {t.to}. Check that it is the same product.</li>)}
+      </ul></section>}
       <section aria-labelledby="o-people"><h2 id="o-people" className={h}>People</h2>
         <dl className={grid}>
           <Figure label="Active today" value={n(d.people.dau)} /><Figure label="Active in 7 days" value={n(d.people.wau)} /><Figure label="Active in 30 days" value={n(d.people.mau)} note={d.people.mau ? `${pct(d.people.dau / d.people.mau)} of them today` : undefined} />
@@ -54,6 +61,7 @@ function Body({ days }: { days: number }) {
         })}
         <dl className={grid}><Figure label="Lost subscribers" value={d.churn.rate === null ? "—" : pct(d.churn.rate)} note={d.churn.rate === null ? "No subscribers at the start" : `${d.churn.lost} of ${d.churn.atStart}`} /><Figure label="AI calls" value={n(d.ai.calls)} note={d.ai.costUsd === null ? "Set prices to see cost" : `$${d.ai.costUsd.toFixed(2)}`} /></dl>
       </section>
+      {d.events.length > 0 && <section aria-labelledby="o-events"><h2 id="o-events" className={h}>What people did</h2><dl className={grid}>{d.events.map((e) => <Figure key={e.name} label={e.name} value={n(e.count)} />)}</dl><p className="mt-3 max-w-2xl text-sm text-[var(--muted)]">Totals only. No names, addresses or searches are kept.</p></section>}
       <section aria-labelledby="o-margin"><h2 id="o-margin" className={h}>What is left this month</h2>
         {c ? <dl className={grid}><Figure label="Income" value={money(c.income, "INR")} note="Payments, less refunds, plus ads" /><Figure label="Costs" value={money(c.costs, "INR")} note="Fees and entered costs" /><Figure label="Contribution" value={money(c.result, "INR")} note={c.margin === null ? undefined : `${pct(c.margin)} of income`} /><Figure label="Cost to win a customer" value={c.cac === null ? "—" : money(c.cac, "INR")} note={c.cac === null ? "Enter new customers" : "Marketing ÷ new customers"} /></dl> : <p className="mt-2 max-w-xl text-sm text-[var(--muted)]">Enter this month&apos;s costs{d.month.costs ? " and a dollar rate" : ""} in Costs to see this. We do not guess it.</p>}
         <p className="mt-3 max-w-2xl text-sm text-[var(--muted)]">Lifetime value needs several months of real renewals and cancellations, so it is not shown yet.</p>

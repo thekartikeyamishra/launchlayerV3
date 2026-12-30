@@ -5,6 +5,8 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL, fetchRecentPostMetas } from "@/lib/site";
 import { getAllTools, TASKS, TOOL_CATEGORIES } from "@/lib/directory";
+import { FILMS } from "@/lib/film";
+import { fetchWatched } from "@/lib/stacks-server";
 import { listPublished } from "@/lib/server/published";
 import { COMPARISONS, pairSlug } from "@/lib/comparisons-data";
 
@@ -31,6 +33,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     r("/ask", 0.4, "monthly"),
     r("/developers", 0.5, "monthly"),
     r("/pricing", 0.5, "monthly"),
+    r("/checkup", 0.8, "monthly"),
+    r("/stacks", 0.7, "daily"),
+    r("/community", 0.5, "weekly"),
+    ...((await fetchWatched()).flatMap((w) => w.log).length >= 5 ? [r("/changes", 0.6, "daily")] : []),
+    r("/world", 0.4, "monthly"),
+    r("/lumi", 0.3, "yearly"),
+    ...FILMS.map((f) => ({ ...r(f.page, 0.5, "yearly"), videos: [{ title: f.title, description: f.description, thumbnail_loc: `${SITE_URL}${f.poster}`, content_loc: `${SITE_URL}${f.mp4}`, duration: f.seconds, publication_date: f.uploaded }] })),
     r("/help", 0.5, "monthly"),
     r("/editorial-policy", 0.4, "monthly"),
     r("/about", 0.4, "monthly"),

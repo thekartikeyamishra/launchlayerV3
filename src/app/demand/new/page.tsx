@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { sendEmailVerification } from "firebase/auth";
 import { useAuth } from "@/context/AuthContext";
+import { say } from "@/lib/community-client";
 import { createDemandPost, fetchPostsForSearch, searchPosts } from "@/lib/db";
 import { demandPostSchema } from "@/lib/schemas";
 import { BUDGET_LABELS, CATEGORIES, URGENCY_LABELS } from "@/lib/categories";
@@ -131,14 +132,14 @@ export default function NewDemandPage() {
     }
     setBusy(true);
     try {
-      const id = await createDemandPost(parsed.data, user.uid, user.displayName ?? user.email?.split("@")[0] ?? "Member");
+      const id = await createDemandPost(parsed.data);
       logEvent("demand_post.created.v1", { category: parsed.data.category, urgency: parsed.data.urgency });
       markMission("posted");
       setJustPosted();
       draft.clear();
       router.push(`/demand/${id}`);
-    } catch {
-      setError("Your request couldn't be posted. Check your connection and try again — nothing was saved.");
+    } catch (e) {
+      setError(say(e, "Your request couldn't be posted. Check your connection and try again. What you typed is still here."));
       setBusy(false);
     }
   };

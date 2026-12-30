@@ -14,18 +14,19 @@ export const metadata: Metadata = {
 
 export default function EditorialPolicyPage() {
   return (
-    <LegalPage title="Editorial, ranking & advertising policy" updated="October 2026">
+    <LegalPage title="Editorial, ranking & advertising policy" updated="December 2026">
       <h2 id="listing">How tools get listed</h2>
       <ul>
         <li>Editors add tools that are live, publicly available and do what they claim. Anyone can <Link href="/submit">submit a tool for free</Link>.</li>
         <li>Every submission is reviewed by a person. We reject dead sites, tools that mislead users, and anything that breaks our <Link href="/legal/acceptable-use">Acceptable Use Policy</Link>.</li>
         <li>Descriptions are written in our own words. We list the <em>pricing model</em> rather than prices, because prices change faster than any directory can track.</li>
-        <li>Each listing shows the date an editor last reviewed it. We periodically check every link and fix or remove tools that are dead or materially changed.</li>
+        <li>Each listing shows the date an editor last reviewed it. Every day we check some official sites, so each is looked at about every eight days, and <Link href="/changes">write down what changed</Link>.</li>
       </ul>
       <h2 id="ranking">How ranking works</h2>
       <ul>
         <li>Search results are ordered by relevance to the task you described: name, description and the tasks the tool is known for.</li>
         <li>Browsing lists without a search are alphabetical, or ordered by genuine signals from signed-in people (saves and reviews) where shown.</li>
+        <li>“Did it do the job?” shows answers from signed-in people who used the tool, one each, from five answers. Makers cannot buy, hide or edit it, and it does not change the order.</li>
         <li><strong>Payment never changes organic order.</strong> There is no paid “boost”, “highlight” or “fast-track”.</li>
       </ul>
       <h2 id="reviews">How reviews work</h2>
@@ -37,7 +38,7 @@ export default function EditorialPolicyPage() {
       <h2 id="ads">Advertising and sponsorships</h2>
       <ul>
         <li>We show ads served by Google AdSense. Every ad is labelled “Advertisement”, sits outside tool lists, and is never styled to look like a listing.</li>
-        <li>If we offer sponsored placements in future, they will be labelled “Sponsored”, shown separately from organic results, and will not affect rankings or reviews.</li>
+        <li>Sponsored placements are labelled “Sponsored”, shown separately from organic results, and do not affect rankings or reviews.</li>
         <li>If we ever use affiliate links, the link will be marked and the listing will say so. An affiliate relationship never changes what we write.</li>
       </ul>
       <h2 id="corrections">Corrections</h2>

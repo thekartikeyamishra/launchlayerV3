@@ -5,7 +5,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { fetchPendingStacks, setStackStatus, type PendingStack } from "@/lib/db";
+import { fetchPendingStacks, setStackStatus, type PendingStack } from "@/lib/community-client";
 import { Button, EmptyState, ErrorNote, Skeleton } from "./ui";
 
 export default function AdminStacks() {

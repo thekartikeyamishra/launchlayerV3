@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
+import { say } from "@/lib/community-client";
 import { fetchToolReviews, upsertToolReview } from "@/lib/db";
 import { toolReviewSchema } from "@/lib/schemas";
 import { logEvent } from "@/lib/analytics";
@@ -28,7 +29,7 @@ function Stars({ value, size = 14 }: { value: number; size?: number }) {
 }
 
 export default function ToolReviews({ slug, name }: { slug: string; name: string }) {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const [reviews, setReviews] = useState<ToolReview[] | null>(null);
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState(0);
@@ -81,12 +82,12 @@ export default function ToolReviews({ slug, name }: { slug: string; name: string
     }
     setBusy(true);
     try {
-      await upsertToolReview(slug, user.uid, profile?.displayName ?? "Member", parsed.data);
+      await upsertToolReview(slug, parsed.data);
       logEvent("tool.reviewed.v1", { slug, rating });
       setOpen(false);
       await load();
-    } catch {
-      setError("Your review couldn't be saved. Check your connection and try again.");
+    } catch (e) {
+      setError(say(e, "Your review couldn't be saved. Check your connection and try again."));
     } finally {
       setBusy(false);
     }

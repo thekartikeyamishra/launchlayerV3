@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { reportContent } from "@/lib/db";
+import { reportStack, say } from "@/lib/community-client";
 import { reportSchema } from "@/lib/schemas";
 import { logEvent } from "@/lib/analytics";
 import type { Report } from "@/lib/types";
@@ -53,11 +54,12 @@ export default function ReportButton({
             }
             setBusy(true);
             try {
-              await reportContent(user.uid, targetType, targetPath, targetLabel, parsed.data.reason);
+              if (targetType === "stack") await reportStack(targetPath.split("/").pop() ?? "", targetLabel, parsed.data.reason);
+              else await reportContent(targetType, targetPath, targetLabel, parsed.data.reason);
               logEvent(targetType === "tool" ? "tool.reported.v1" : "content.reported.v1", { targetType });
               setDone(true);
-            } catch {
-              setError("The report couldn't be sent. Check your connection and try again.");
+            } catch (e) {
+              setError(say(e, "The report couldn't be sent. Check your connection and try again."));
             } finally {
               setBusy(false);
             }

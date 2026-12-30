@@ -3,7 +3,8 @@
 
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
@@ -17,7 +18,10 @@ import {
 import { FirebaseError } from "firebase/app";
 import { auth } from "@/lib/firebase";
 import { signInSchema } from "@/lib/schemas";
+import LumiFace from "@/components/LumiFace";
 import { logEvent } from "@/lib/analytics";
+import { readDeviceSaves } from "@/lib/device-saves";
+import { sfx } from "@/lib/sfx";
 import { Button, ErrorNote, Field, TextInput } from "@/components/ui";
 
 const AUTH_MESSAGES: Record<string, string> = {
@@ -40,16 +44,19 @@ function authMessage(err: unknown): string {
 function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const rawNext = params.get("next") ?? "/demand";
+  const maker = params.get("for") === "maker";
+  const rawNext = params.get("next") ?? "/";
   // Only allow same-site relative redirects — never absolute URLs.
-  const nextPath = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/demand";
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const nextPath = /^\/(?![/\\])/.test(rawNext) ? rawNext : "/";
+  const [mode, setMode] = useState<"signin" | "signup">(params.get("mode") === "signin" ? "signin" : "signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [local, setLocal] = useState(0);
+  useEffect(() => setLocal(readDeviceSaves().length), []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,9 +69,11 @@ function SignInForm() {
     try {
       if (mode === "signup") {
         const cred = await createUserWithEmailAndPassword(auth(), parsed.data.email, parsed.data.password);
-        await updateProfile(cred.user, { displayName: name.trim() });
-        await sendEmailVerification(cred.user);
+        // The account exists from here on, so a slow email must not look like a failed sign-up.
+        await updateProfile(cred.user, { displayName: name.trim() }).catch(() => undefined);
+        await sendEmailVerification(cred.user).catch(() => undefined);
         logEvent("auth.signed_up.v1");
+        sfx("celebrate");
         setNotice("Account created. A verification link is on its way to your inbox.");
         router.push(nextPath);
       } else {
@@ -105,12 +114,12 @@ function SignInForm() {
 
   return (
     <div className="mx-auto max-w-sm">
-      <h1 className="font-display text-2xl font-bold">{mode === "signin" ? "Sign in" : "Create your account"}</h1>
-      <p className="mt-1 text-sm text-[var(--muted)]">
-        {mode === "signin" ? "Welcome back to LaunchLayer." : "Join as a founding member of the demand board."}
-      </p>
+      <div className="flex items-center gap-4"><LumiFace mood={mode === "signup" ? "hello" : "happy"} size={72} body /><h1 className="font-display text-2xl font-bold">{mode === "signin" ? "Welcome back" : "Join free"}</h1></div>
+      {mode === "signup" && <p className="mt-3 text-[var(--muted)]">{local > 0 ? `The ${local === 1 ? "tool" : `${local} tools`} you saved will move to your account. ` : ""}{maker ? "One free account, and your product goes to a person to read. What you typed is waiting for you. No card." : "Keep your tools and notes on every device. No card, no spam: we email you only what you ask for."}</p>}
+      <Button variant="secondary" onClick={google} disabled={busy} className="mt-6 w-full py-3">Continue with Google</Button>
+      <p className="mt-5 flex items-center gap-3 text-sm text-[var(--muted)] before:h-px before:flex-1 before:bg-[var(--line)] after:h-px after:flex-1 after:bg-[var(--line)]">or use your email</p>
 
-      <form onSubmit={submit} className="mt-6 space-y-4">
+      <form onSubmit={submit} className="mt-4 space-y-4">
         {mode === "signup" && (
           <Field label="Your name" htmlFor="name">
             <TextInput id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -129,9 +138,7 @@ function SignInForm() {
         </Button>
       </form>
 
-      <Button variant="secondary" onClick={google} disabled={busy} className="mt-3 w-full">
-        Continue with Google
-      </Button>
+      {mode === "signup" && <p className="mt-3 text-sm text-[var(--muted)]">By joining you agree to the <Link href="/legal/terms" className="underline">terms</Link> and <Link href="/legal/privacy" className="underline">privacy policy</Link>.</p>}
 
       <div className="mt-5 flex items-center justify-between text-sm">
         <button

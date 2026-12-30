@@ -45,6 +45,8 @@ export interface Tool {
   /** Changed by staff in Operations. Replaces the built-in listing entirely. */
   staffEdited?: boolean;
   hidden?: boolean;
+  /** Useful for the job, but not an AI product. Said plainly on its page. */
+  noAi?: boolean;
 }
 
 export interface Task {

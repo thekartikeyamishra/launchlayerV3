@@ -8,8 +8,11 @@ India pays in rupees through **Razorpay**. Everyone else pays in dollars through
 | Maker Pro, monthly | ₹499 | $9 | Renews |
 | Maker Pro, yearly | ₹4,990 | $90 | Renews |
 | Sponsored placement, 30 days | ₹2,999 | $49 | Once |
+| **Plus, one year** | ₹299 | $12 | Once. Never renews |
 
 These are starting prices to test, not market research. They live in `src/lib/billing/plans.ts`. After changing a price, make new plans (step 2): providers do not let you edit a plan's price.
+
+Plus needs no plan at either provider: it is a normal one-off payment. The site promises a **full refund within 7 days**. If you do not want that, change it in `src/app/pricing/page.tsx`, `src/app/legal/refund/page.tsx`, `src/components/BillingPanel.tsx` and `src/lib/help-data.ts` before you open payments.
 
 ## 1. Razorpay, in test mode
 1. Dashboard → Account & Settings → API keys → generate **test** keys. Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.

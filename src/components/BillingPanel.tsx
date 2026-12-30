@@ -16,7 +16,7 @@ import { Button, Skeleton } from "./ui";
 import { NoticeBar, panel, useAction, useApi } from "./studio/client";
 
 type Receipt = Omit<Payment, "fee" | "refunds"> & { refunds: Array<{ at: string; amount: number }> };
-interface Data { plan: { pro: boolean; until: string | null; order: Order | null; upcoming: Order | null }; orders: Order[]; payments: Receipt[]; sponsorships: Sponsorship[]; methods: ProviderId[]; seller: { name: string; gstin: string; address: string; gstRate: number | null } }
+interface Data { plus: { plus: boolean; until: string | null; bought: boolean }; plan: { pro: boolean; until: string | null; order: Order | null; upcoming: Order | null }; orders: Order[]; payments: Receipt[]; sponsorships: Sponsorship[]; methods: ProviderId[]; seller: { name: string; gstin: string; address: string; gstRate: number | null } }
 const METHOD: Record<ProviderId, string> = { razorpay: "India: UPI, card or netbanking (Razorpay)", paypal: "Another country: PayPal", sim: "Test payment" };
 
 declare global { interface Window { Razorpay?: new (o: object) => { open(): void }; Capacitor?: { isNativePlatform?: () => boolean } } }
@@ -102,13 +102,14 @@ function Panel() {
               {plan.upcoming && <Button variant="secondary" disabled={Boolean(busy)} onClick={() => void run("undo", async () => { await call("/api/billing", { action: "cancel", id: plan.upcoming!.id }); await load(); return "The plan change is cancelled. Your current plan will end on its date unless you choose one again."; })}>Cancel the change</Button>}
             </div>
           </div>
-        ) : <p className="mt-2 text-[var(--muted)]">You are on the free plan. <Link href="/pricing" className="font-medium text-[var(--trust-strong)] underline underline-offset-2">Compare plans</Link></p>}
+        ) : d.plus.bought ? <div className={`${panel} mt-3 p-5`}><p className="font-display text-lg font-bold">Plus</p><p className="mt-1 text-[var(--muted)]">Yours until {formatDay(d.plus.until!)}. It ends by itself and never charges you again.</p></div> : <p className="mt-2 text-[var(--muted)]">You are on the free plan. <Link href="/pricing" className="font-medium text-[var(--trust-strong)] underline underline-offset-2">Compare plans</Link></p>}
       </section>
 
       {app ? <p className="text-[var(--muted)]">Plans cannot be bought in this app.</p> : d.methods.length === 0 ? (!live && <p className="text-[var(--muted)]">Paid plans are not open yet.</p>) : (!plan.upcoming || unpaid.length > 0) && (
         <section aria-labelledby="buy"><h2 id="buy" className={h}>{live ? "Change plan" : "Choose a plan"}</h2>
           <fieldset className="mt-3 space-y-2 text-sm"><legend className="font-medium">Where do you pay from?</legend>{d.methods.map((m) => <label key={m} className="flex items-center gap-2"><input type="radio" name="method" className="h-4 w-4 accent-[var(--trust)]" checked={method === m} onChange={() => setMethod(m)} />{METHOD[m]}</label>)}</fieldset>
           <ul className="mt-5 divide-y divide-[var(--line)] border-y border-[var(--line)]">
+            {!plan.order && <li className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p className="font-semibold">Plus, one year</p><p className="text-sm text-[var(--muted)]">{money(PRODUCTS.plus_year.price[cur], cur)} once. For people who use AI tools. No renewal. {d.plus.bought ? "Adds a year to the one you have." : "Full refund within 7 days."}</p></div><Button disabled={Boolean(busy)} onClick={() => void pay("plus_year")}>{busy === "plus_year" ? "Opening…" : d.plus.bought ? "Add a year" : "Get Plus"}</Button></li>}
             {!plan.upcoming && (["maker_pro_monthly", "maker_pro_yearly"] as const).filter((s) => !(live?.sku === s && !ending)).map((s) => <li key={s} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p className="font-semibold">{PRODUCTS[s].name}</p><p className="text-sm text-[var(--muted)]">{money(PRODUCTS[s].price[cur], cur)} every {PRODUCTS[s].interval}{live && plan.until ? `, starting ${formatDay(plan.until)}` : ", starting today"}. Renews until you cancel.</p></div><Button disabled={Boolean(busy)} onClick={() => void pay(s)}>{busy === s ? "Opening…" : ending ? "Choose" : live ? "Switch" : "Subscribe"}</Button></li>)}
             {unpaid.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p className="font-semibold">Sponsored placement for {s.toolName}</p><p className="text-sm text-[var(--muted)]">{money(PRODUCTS.sponsor_30d.price[cur], cur)} once, for 30 days. Wording approved.</p></div><Button disabled={Boolean(busy)} onClick={() => void pay("sponsor_30d", s.id)}>{busy === "sponsor_30d" ? "Opening…" : "Pay"}</Button></li>)}
           </ul>

@@ -10,9 +10,11 @@ import { AuthProvider } from "@/context/AuthContext";
 import { SITE_URL } from "@/lib/site";
 import AdsenseLoader from "@/components/AdsenseLoader";
 import AssistantLoader from "@/components/AssistantLoader";
+import CheckBack from "@/components/CheckBack";
 import DailyVisit from "@/components/DailyVisit";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import Splash from "@/components/Splash";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import Analytics from "@/components/Analytics";
 import ConsentBanner from "@/components/ConsentBanner";
@@ -21,6 +23,9 @@ import { jsonLd as serializeJsonLd } from "@/lib/json-ld";
 // Self-hosted variable fonts: no runtime request to Google Fonts (faster LCP, no third-party dependency).
 const body = localFont({ src: "../fonts/inter-latin-wght-normal.woff2", variable: "--font-body", display: "swap", weight: "100 900" });
 const display = localFont({ src: "../fonts/space-grotesk-latin-wght-normal.woff2", variable: "--font-display", display: "swap", weight: "300 700" });
+
+/** iPhone and iPad opening screens: width, height, pixel ratio. Drawn by scripts/make-icons.mjs. */
+const IOS_SPLASH = [[320, 568, 2], [375, 667, 2], [414, 736, 3], [375, 812, 3], [414, 896, 2], [414, 896, 3], [390, 844, 3], [393, 852, 3], [402, 874, 3], [420, 912, 3], [428, 926, 3], [430, 932, 3], [440, 956, 3], [744, 1133, 2], [768, 1024, 2], [810, 1080, 2], [820, 1180, 2], [834, 1112, 2], [834, 1194, 2], [834, 1210, 2], [1024, 1366, 2], [1032, 1376, 2]];
 
 const ADSENSE = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
 const GSC = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
@@ -42,9 +47,12 @@ export const metadata: Metadata = {
     capable: true,
     statusBarStyle: "default",
     title: "LaunchLayer",
+    startupImage: IOS_SPLASH.map(([w, h, r]) => ({ url: `/splash/${w}x${h}@${r}.png`, media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait)` })),
   },
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icons/lumi.svg", type: "image/svg+xml" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
@@ -58,7 +66,7 @@ export const metadata: Metadata = {
     url: SITE_URL,
     locale: "en_IN",
   },
-  twitter: { card: "summary_large_image", site: "@kartikeyahere" },
+  twitter: { card: "summary_large_image", site: "@KartikeyahereX" },
   robots: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
   verification: {
     ...(GSC ? { google: GSC } : {}),
@@ -68,7 +76,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0e7c66",
+  themeColor: "#ffc247",
+  viewportFit: "cover",
   width: "device-width",
   initialScale: 1,
 };
@@ -86,7 +95,7 @@ const orgJsonLd = {
       sameAs: [
         "https://www.linkedin.com/in/thekartikeyamishra",
         "https://github.com/thekartikeyamishra",
-        "https://x.com/kartikeyahere",
+        "https://x.com/KartikeyahereX",
       ],
     },
     {
@@ -106,6 +115,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${body.variable} ${display.variable}`} suppressHydrationWarning>
       <body className="flex min-h-screen flex-col antialiased">
+        <Splash />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgJsonLd) }}
@@ -119,6 +129,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Footer />
           <AssistantLoader />
           <DailyVisit />
+          <CheckBack />
         </AuthProvider>
         <ServiceWorkerRegister />
         <Analytics />

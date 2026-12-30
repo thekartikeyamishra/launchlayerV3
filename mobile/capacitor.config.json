@@ -1,0 +1,8 @@
+{
+  "appId": "com.kartikeyamishra.launchlayer",
+  "appName": "LaunchLayer",
+  "webDir": "www",
+  "backgroundColor": "#FFC247",
+  "server": { "url": "https://www.launchlayer.me", "cleartext": false, "allowNavigation": ["www.launchlayer.me"] },
+  "android": { "allowMixedContent": false }
+}

@@ -10,7 +10,7 @@ import { getAllTools } from "@/lib/directory";
 import { TOOL_CATEGORIES } from "@/lib/directory-types";
 import { ROLE_INFO, STAFF_ROLES, type StaffRole } from "@/lib/roles";
 import { EDITORIAL_TOOLS } from "@/lib/tools-data";
-import { retention, type Cohort, type DayMetrics, type UserActivity } from "./activity";
+import { eventTotals, retention, type Cohort, type DayMetrics, type UserActivity } from "./activity";
 import type { UsageDay } from "./ai/budget";
 import { UserError, type Actor } from "./api";
 import { audit } from "./audit";
@@ -18,6 +18,7 @@ import { entitlement, ordersOf, paymentsOf } from "./billing/service";
 import { adminApp, hasServiceAccount } from "./firebase-admin";
 import type { Store } from "./store";
 import { allTickets, supportStats } from "./support";
+import { readWatch } from "./watch";
 
 const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
 
@@ -26,11 +27,12 @@ export interface CostMonth extends MonthCosts { id: string; usdInr: number | nul
 export async function overview(store: Store, days: number) {
   const from = day(days - 1);
   const prevFrom = day(days * 2 - 1);
-  const [users, dau, wau, mau, series, cohorts, orders, payments, tickets, ai, cost] = await Promise.all([
+  const [users, dau, wau, mau, series, cohorts, orders, payments, tickets, ai, cost, events, job, watched] = await Promise.all([
     store.count("users"), store.count("userActivity", "lastDay", day(0)), store.count("userActivity", "lastDay", day(6)), store.count("userActivity", "lastDay", day(29)),
     store.list<DayMetrics>("metricsDaily", { orderBy: "day", limit: 370 }), store.list<Cohort>("cohorts", { orderBy: "day", limit: 370 }),
     store.list<Order>("billingOrders", { orderBy: "createdAt" }), store.list<Payment>("billingPayments", { orderBy: "at" }),
     allTickets(store), store.list<UsageDay>("aiUsage", { orderBy: "date", limit: 370 }), store.get<CostMonth>("costs", day(0).slice(0, 7)),
+    eventTotals(store, days), store.get<{ at: string; failed: string[] }>("counters", "daily"), readWatch(store),
   ]);
   const by = new Map(series.map((d) => [d.day, d]));
   const daily = Array.from({ length: days }, (_, i) => { const d = day(days - 1 - i); const x = by.get(d); return { day: d, active: x?.active ?? 0, fresh: x?.fresh ?? 0, clicks: x?.clicks ?? 0 }; });
@@ -50,6 +52,8 @@ export async function overview(store: Store, days: number) {
     ai: { calls: aiCost.reduce((n, x) => n + x.calls, 0), costUsd: known.length === aiCost.length ? known.reduce((n, x) => n + (x.costUsd ?? 0), 0) : null },
     support: supportStats(tickets.filter((t) => t.createdAt >= from)),
     month: { id: month.slice(0, 7), costs: cost, result: marginOf(mInr!, mUsd!, cost?.usdInr ?? null, cost) },
+    events: events.slice(0, 12), job: job ? { at: job.at, failed: job.failed, late: Date.now() - Date.parse(job.at) > 36 * 3_600_000 } : null,
+    down: watched.filter((w) => w.fails >= 3).map((w) => ({ slug: w.slug, name: w.name })), moved: watched.filter((w) => w.movedTo).map((w) => ({ slug: w.slug, name: w.name, to: w.movedTo })),
     partial: orders.length >= 1000 || payments.length >= 1000,
   };
 }
@@ -184,9 +188,9 @@ export async function closeReport(store: Store, actor: Actor, id: string, takeDo
   const r = await store.get<{ targetPath?: string; status?: string }>("reports", id);
   if (!r || r.status !== "open") throw new UserError("That report was already handled.", 409);
   if (takeDown) {
-    const m = /^demandPosts\/([\w-]+)$/.exec(r.targetPath ?? "");
-    if (!m) throw new UserError("Only demand posts can be taken down here. Use the Admin page for this one.", 409);
-    await store.tx<{ status?: string }>("demandPosts", m[1]!, (p) => (p ? { ...p, status: "removed" } : null));
+    const m = /^(demandPosts|stacks)\/([\w-]+)$/.exec(r.targetPath ?? "");
+    if (!m) throw new UserError("Only posts and stacks can be taken down here. Use the Admin page for this one.", 409);
+    await store.tx<{ status?: string }>(m[1]!, m[2]!, (p) => (p ? { ...p, status: m[1] === "stacks" ? "rejected" : "removed" } : null));
   }
   await store.tx<{ status?: string }>("reports", id, (x) => (x ? { ...x, status: "resolved" } : null));
   await audit(store, actor, takeDown ? "report.taken_down" : "report.dismissed", r.targetPath ?? id);

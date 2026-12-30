@@ -1,23 +1,21 @@
 # Deployment (Windows, PowerShell)
 
 ## 1. Put the code in your repo
-If your local folder matches GitHub (v0.6.1), unzip over it, then remove the two files that must go:
+Your `main` (commit `45eecc3`, "fifth commit") does not build: v0.15 was unzipped over newer files. The patch starts from exactly that commit, repairs it, and removes the files that must go.
 ```powershell
-git rm pnpm-lock.yaml public/llms.txt
+git switch main
+git pull
+git switch -c v0.19
+git am --3way "$HOME\Downloads\launchlayer-v0.19.patch"
 Remove-Item -Recurse -Force node_modules, .next -ErrorAction SilentlyContinue
 npm ci
 npm run verify
 ```
+If `git am` stops, run `git am --abort` and check that `git log -1` shows `45eecc3`.
 
-### If you have a newer local copy (v0.7–v0.13)
-Do **not** unzip over it: that would undo your newer work. Merge instead. Start with everything committed.
-```powershell
-git switch -c editorial 17fdf3b
-git am --3way path\to\launchlayer-v0.15.patch
-git switch main
-git merge editorial
-```
-Expect conflicts in `package.json`, `package-lock.json`, `Header.tsx`, `Footer.tsx`, `page.tsx` and `next.config.ts`. Keep both sides. For the lock file, delete it and run `npm install`. Then run `npm run verify`.
+**Using the zip instead:** unzip into a *new* folder, never over the old one.
+
+**Older versions of your v0.7–v0.13 files:** in VS Code open a file, then the Timeline panel in the Explorer. Local History may still hold the version from before the overwrite.
 
 ## 2. Try it locally, no accounts needed
 ```powershell
@@ -36,6 +34,8 @@ Set `LOCAL_STUDIO=1`, run `npm run dev`, open http://localhost:3000/studio.
 | `GSC_SITE_URL`, `BING_WEBMASTER_API_KEY` | Search data |
 | `ANTHROPIC_API_KEY` or another provider | AI briefs and drafts |
 | `RAZORPAY_*`, `PAYPAL_*`, `BILLING_*` | Payments. See [PAYMENTS.md](PAYMENTS.md) |
+| `RESEND_API_KEY`, `DIGEST_FROM`, `DIGEST_SECRET`, `DIGEST_POSTAL_ADDRESS` | Weekly digest. Nothing is sent until all four are set |
+| `OPENAI_APPS_CHALLENGE` | ChatGPT app directory |
 | `WEB_RISK_API_KEY` | Checking posted links against Google's threat list |
 | `NEXT_PUBLIC_ADSENSE_CLIENT`, `_SLOT_TOOL`, `_SLOT_TASK`, `_SLOT_ARTICLE` | Ads |
 
@@ -45,7 +45,16 @@ Set `LOCAL_STUDIO=1`, run `npm run dev`, open http://localhost:3000/studio.
 Vercel → Domains: make `www.launchlayer.me` primary and redirect `launchlayer.me` to it. If you prefer the apex, reverse both and change `NEXT_PUBLIC_SITE_URL` to match.
 
 ## 5. Database
-No Firestore rule or index changes are needed: new collections are server-only and blocked by default. Existing staff roles work. The five newer roles (manager, finance, community, support, developer) work in Operations, not on the older Admin page, because `firestore.rules` does not know them.
+**New database rules in v0.18 and v0.19. Deploy them after the site is live, not before:** the old site writes votes and posts from the browser, and the new rules refuse that.
+```powershell
+npx firebase-tools login
+npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID
+```
+Then vote, save a tool and post a comment on the live site. If something is refused, put the old rules back in one step: Firebase console → Firestore → Rules → History. The site works with the old rules too, but then votes can still be faked.
+
+These rules could not be run in Google's emulator here. Test them on a separate Firebase project first if you have one.
+
+No index changes are needed: new collections are server-only and blocked by default. Existing staff roles work. The five newer roles (manager, finance, community, support, developer) work in Operations, not on the older Admin page, because `firestore.rules` does not know them.
 
 ## 6. Create the company admin
 No password is in the code. Yours is typed at a hidden prompt and goes straight to Firebase.

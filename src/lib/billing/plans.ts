@@ -5,13 +5,15 @@
 
 export type ProviderId = "razorpay" | "paypal" | "sim";
 export type Currency = "INR" | "USD";
-export type Sku = "maker_pro_monthly" | "maker_pro_yearly" | "sponsor_30d";
+export type Sku = "maker_pro_monthly" | "maker_pro_yearly" | "sponsor_30d" | "plus_year";
 
 export interface Product {
   sku: Sku;
   name: string;
   kind: "subscription" | "one_time";
   interval?: "month" | "year";
+  /** One-time purchases that open access for a fixed time. They never renew by themselves. */
+  days?: number;
   price: Record<Currency, number>;
 }
 
@@ -20,6 +22,7 @@ export const PRODUCTS: Record<Sku, Product> = {
   maker_pro_monthly: { sku: "maker_pro_monthly", name: "Maker Pro, monthly", kind: "subscription", interval: "month", price: { INR: 49900, USD: 900 } },
   maker_pro_yearly: { sku: "maker_pro_yearly", name: "Maker Pro, yearly", kind: "subscription", interval: "year", price: { INR: 499000, USD: 9000 } },
   sponsor_30d: { sku: "sponsor_30d", name: "Sponsored placement, 30 days", kind: "one_time", price: { INR: 299900, USD: 4900 } },
+  plus_year: { sku: "plus_year", name: "Plus, one year", kind: "one_time", days: 365, price: { INR: 29900, USD: 1200 } },
 };
 export const SKUS = Object.keys(PRODUCTS) as Sku[];
 

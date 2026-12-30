@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <LegalPage title="About LaunchLayer" updated="October 2026">
+    <LegalPage title="About LaunchLayer" updated="December 2026">
       <p>
         There are tens of thousands of AI tools and new ones every day. The hard part isn&apos;t finding <em>an</em> AI
         tool — it&apos;s finding the right one for a specific job, knowing what it really costs, and trusting that the list
@@ -30,8 +30,8 @@ export default function AboutPage() {
       </ul>
       <h2>How we make money</h2>
       <p>
-        We show a limited number of clearly-labelled ads through Google AdSense. In future we may offer clearly-labelled
-        sponsored placements and optional paid features for makers. None of these change organic ranking or reviews — see
+        From two optional memberships (<Link href="/pricing">Plus and Maker Pro</Link>), sponsored spaces that are always
+        labelled, and a limited number of labelled ads. None of these change organic ranking or reviews. See
         our <Link href="/editorial-policy">editorial &amp; ranking policy</Link>.
       </p>
       <h2>Contact</h2>

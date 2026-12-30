@@ -4,13 +4,14 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { jsonLd } from "@/lib/json-ld";
 import { notFound } from "next/navigation";
 import ToolCard from "@/components/ToolCard";
 import HelpfulButton from "@/components/HelpfulButton";
 import ReportButton from "@/components/ReportButton";
 import { fetchStack } from "@/lib/stacks-server";
 import { getAllTools, getTask } from "@/lib/directory";
-import { SITE_URL } from "@/lib/site";
+import { OG_IMAGE, SITE_URL } from "@/lib/site";
 
 export const revalidate = 600;
 
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: s.title.slice(0, 60),
     description,
     alternates: { canonical: `/stacks/${s.id}` },
-    openGraph: { title: s.title, description, url: `${SITE_URL}/stacks/${s.id}`, type: "article" },
+    openGraph: { images: [OG_IMAGE], title: s.title, description, url: `${SITE_URL}/stacks/${s.id}`, type: "article" },
   };
 }
 
@@ -49,7 +50,7 @@ export default async function StackPage({ params }: Props) {
 
   return (
     <article className="mx-auto max-w-3xl space-y-8">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
       <nav aria-label="Breadcrumb" className="text-xs text-[var(--muted)]">
         <Link href="/stacks" className="hover:text-[var(--ink)]">Stacks</Link> <span aria-hidden="true">/</span> <span className="text-[var(--ink)]">{s.title}</span>
       </nav>

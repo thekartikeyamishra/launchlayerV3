@@ -16,7 +16,7 @@ export interface AiResult { text: string; provider: string; model: string; input
 export type ProviderId = "anthropic" | "openai" | "gemini" | "compatible";
 
 export class AiError extends Error {
-  constructor(message: string, readonly retryable: boolean) { super(message); }
+  constructor(message: string, readonly retryable: boolean, /** The provider may have charged for this one. */ readonly maybeBilled = false) { super(message); }
 }
 
 type Env = Record<string, string | undefined>;
@@ -28,7 +28,7 @@ async function post(f: Fetch, url: string, headers: Record<string, string>, body
   try {
     res = await f(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal });
   } catch (e) {
-    throw new AiError(signal.aborted ? "The AI provider took too long." : `Could not reach the AI provider (${e instanceof Error ? e.name : "network error"}).`, true);
+    throw new AiError(signal.aborted ? "The AI provider took too long." : `Could not reach the AI provider (${e instanceof Error ? e.name : "network error"}).`, true, signal.aborted);
   }
   // Provider error bodies can echo the prompt, so only the status is surfaced or logged.
   if (!res.ok) throw new AiError(`The AI provider returned HTTP ${res.status}.`, res.status === 408 || res.status === 409 || res.status === 429 || res.status >= 500);
@@ -105,7 +105,7 @@ export async function generate(r: AiRequest, env: Env = process.env, f: Fetch = 
       if (left <= 0) throw last;
       try {
         const out = await a.call(r, model, AbortSignal.timeout(left));
-        if (!out.text.trim()) throw new AiError("The AI provider returned an empty answer.", true);
+        if (!out.text.trim()) throw new AiError("The AI provider returned an empty answer.", true, true);
         breaker.delete(a.id);
         return { ...out, provider: a.id, model };
       } catch (e) {

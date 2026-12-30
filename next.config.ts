@@ -32,6 +32,11 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }],
       },
       {
+        // The film's files carry a number in their name, so a copy can be kept for good.
+        source: "/video/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         // The service worker must never be cached long-term, or users get stuck on old versions.
         source: "/sw.js",
         headers: [

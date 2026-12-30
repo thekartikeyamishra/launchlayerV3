@@ -3,6 +3,14 @@
 // Cost: one batched read per cache window per server region, instead of hundreds of document
 // reads per visitor. This is the single biggest lever on our Firestore bill.
 
+import { failed, resting } from "./rest-guard";
+
+/** Cleared when a request is posted or taken down, so copies can be kept for longer. */
+export const BOARD_TAG = "board";
+/** One size for every caller: they all share one cached read. */
+const POOL = 500;
+let lastGood: PublicPost[] = [];
+
 const PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
 const API_KEY = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
 
@@ -40,8 +48,16 @@ const ts = (v?: V) => {
   return Number.isNaN(ms) ? null : { seconds: Math.floor(ms / 1000), nanoseconds: 0 };
 };
 
-export async function fetchActivePosts(max: number, revalidate: number): Promise<PublicPost[]> {
+export async function fetchActivePosts(max: number): Promise<PublicPost[]> {
   if (!PROJECT_ID || !API_KEY) return [];
+  const got = await readPool();
+  if (got) lastGood = got;
+  return lastGood.slice(0, max);
+}
+
+/** Null when the database did not answer: callers then keep the last good copy. */
+async function readPool(): Promise<PublicPost[] | null> {
+  if (resting()) return null;
   try {
     const res = await fetch(
       `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery?key=${API_KEY}`,
@@ -53,13 +69,14 @@ export async function fetchActivePosts(max: number, revalidate: number): Promise
             from: [{ collectionId: "demandPosts" }],
             where: { fieldFilter: { field: { fieldPath: "status" }, op: "EQUAL", value: { stringValue: "active" } } },
             orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
-            limit: max,
+            limit: POOL,
           },
         }),
-        next: { revalidate },
+        next: { revalidate: 1800, tags: [BOARD_TAG] },
+        signal: AbortSignal.timeout(6000),
       },
     );
-    if (!res.ok) return [];
+    if (!res.ok) { failed(); return null; }
     const rows = (await res.json()) as Array<{ document?: { name?: string; fields?: Record<string, V> } }>;
     const out: PublicPost[] = [];
     for (const r of rows) {
@@ -87,6 +104,7 @@ export async function fetchActivePosts(max: number, revalidate: number): Promise
     }
     return out;
   } catch {
-    return [];
+    failed();
+    return null;
   }
 }

@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { hasMarkedHelpful, toggleStackHelpful } from "@/lib/db";
+import { hasMarkedHelpful, toggleStackHelpful } from "@/lib/community-client";
 import { logEvent } from "@/lib/analytics";
 
 export default function HelpfulButton({ stackId, initial, authorId }: { stackId: string; initial: number; authorId: string }) {

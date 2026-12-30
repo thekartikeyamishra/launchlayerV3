@@ -1,6 +1,6 @@
 {
   "name": "launchlayer",
-  "version": "0.15.0",
+  "version": "0.19.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -20,7 +20,9 @@
     "backup:restore": "node scripts/backup.mjs restore",
     "billing:setup": "node scripts/setup-billing.mjs",
     "seo:audit": "node scripts/seo-audit.mjs",
-    "load": "node scripts/load-test.mjs"
+    "load": "node scripts/load-test.mjs",
+    "package:chatgpt": "node scripts/package-chatgpt.mjs",
+    "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "firebase": "^12.16.0",
@@ -30,6 +32,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "server-only": "^0.0.1",
+    "three": "^0.188.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -37,6 +40,7 @@
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.188.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4.1.0",
@@ -53,7 +57,7 @@
     "postcss": "8.5.28",
     "nanoid": "3.3.20",
     "source-map-js": "1.2.2",
-    "@grpc/grpc-js": "1.14.5",
+    "@grpc/grpc-js": "^1.14.7",
     "websocket-driver": "^0.8.3",
     "protobufjs": "^7.6.6"
   }

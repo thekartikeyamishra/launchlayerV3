@@ -5,6 +5,7 @@
 // Fail-safes: requires CRON_SECRET; sends nothing unless every legal/email setting is present;
 // ?dry=1 previews without sending; skips people with nothing new.
 
+import { createHash, timingSafeEqual } from "node:crypto";
 import { adminConfigured, adminDb } from "@/lib/admin-server";
 import { buildDigest, isoWeek, type DigestContent, type DigestSubscriber } from "@/lib/digest";
 import { unsubscribeToken } from "@/lib/digest-token";
@@ -35,7 +36,9 @@ async function loadContent(): Promise<DigestContent> {
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+  const given = Buffer.from(req.headers.get("authorization") ?? "");
+  const want = Buffer.from(`Bearer ${secret ?? ""}`);
+  if (!secret || secret.length < 16 || given.length !== want.length || !timingSafeEqual(given, want)) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const dry = new URL(req.url).searchParams.get("dry") === "1";
@@ -43,14 +46,16 @@ export async function GET(req: Request) {
   if (!adminConfigured()) return Response.json({ error: "FIREBASE_SERVICE_ACCOUNT not set", missing }, { status: 503 });
   if (!dry && missing.length) return Response.json({ error: "Digest disabled until all settings are present", missing }, { status: 503 });
 
-  const db = adminDb();
+  const db = await adminDb();
   const week = isoWeek();
   const cap = Math.min(Math.max(Number(process.env.DIGEST_MAX_PER_RUN) || 100, 1), 1000);
   const content = await loadContent();
 
   const snap = await db.collection("digestSubscribers").where("active", "==", true).limit(5000).get();
   const queue: Array<{ sub: DigestSubscriber; ref: FirebaseFirestore.DocumentReference }> = [];
-  for (const doc of snap.docs) {
+  // Whoever has waited longest goes first. In a fixed order, a big list would never reach its end.
+  const last = (d: FirebaseFirestore.QueryDocumentSnapshot) => String(d.get("lastSentWeek") ?? "");
+  for (const doc of [...snap.docs].sort((a, b) => last(a).localeCompare(last(b)))) {
     const d = doc.data();
     if (d.lastSentWeek === week || typeof d.email !== "string") continue;
     queue.push({ sub: { uid: doc.id, email: d.email, topics: Array.isArray(d.topics) ? d.topics.map(String).slice(0, 5) : [] }, ref: doc.ref });
@@ -97,8 +102,9 @@ export async function GET(req: Request) {
     const chunk = outgoing.slice(i, i + 100);
     const res = await fetch("https://api.resend.com/emails/batch", {
       method: "POST",
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `digest-${week}-${i}-${chunk.length}` },
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `digest-${week}-${createHash("sha256").update(chunk.map((c) => c.ref.id).join()).digest("hex").slice(0, 32)}` },
       body: JSON.stringify(chunk.map((c) => c.payload)),
+      signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) {
       failures.push(`batch ${i / 100}: HTTP ${res.status}`);

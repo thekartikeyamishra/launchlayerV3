@@ -5,9 +5,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { sendEmailVerification } from "firebase/auth";
 import { useAuth } from "@/context/AuthContext";
-import { getDigestPrefs, saveDigestPrefs } from "@/lib/db";
+import { getDigestPrefs, saveDigestPrefs } from "@/lib/community-client";
 import { Button } from "./ui";
 
 export default function DigestSettings({ tasks }: { tasks: Array<{ slug: string; title: string }> }) {
@@ -42,6 +41,7 @@ export default function DigestSettings({ tasks }: { tasks: Array<{ slug: string;
           className="mt-3"
           onClick={async () => {
             try {
+              const { sendEmailVerification } = await import("firebase/auth");
               await sendEmailVerification(user);
               setState("verify-sent");
             } catch {

@@ -74,6 +74,30 @@ export async function countListing(store: Store, slug: string, type: "view" | "c
   return true;
 }
 
+/** Spread over a few documents: one document takes about one write a second. */
+const PARTS = 4;
+let events = { day: "", n: 0 };
+export interface EventDay { id: string; day: string; counts: Record<string, number> }
+export async function countEvents(store: Store, counts: Partial<Record<string, number>>, now = new Date()): Promise<boolean> {
+  const day = dayOf(now);
+  if (events.day !== day) events = { day, n: 0 };
+  if (++events.n > 5000) return false;
+  const id = `${day}-${Math.floor(Math.random() * PARTS)}`;
+  await store.tx<EventDay>("eventsDaily", id, (c) => {
+    const next = { ...c?.counts };
+    // A dot in a field name means a path in some database tools, so names are stored with dashes.
+    for (const [k, v] of Object.entries(counts)) { const key = k.replace(/\./g, "-"); next[key] = (next[key] ?? 0) + (v ?? 0); }
+    return { id, day, counts: next };
+  });
+  return true;
+}
+export async function eventTotals(store: Store, days: number, now = new Date()): Promise<Array<{ name: string; count: number }>> {
+  const from = dayOf(new Date(now.getTime() - (days - 1) * 86_400_000));
+  const sum: Record<string, number> = {};
+  for (const d of await store.list<EventDay>("eventsDaily", { orderBy: "day", limit: days * PARTS })) if (d.day >= from) for (const [k, v] of Object.entries(d.counts)) sum[k] = (sum[k] ?? 0) + v;
+  return Object.entries(sum).map(([k, count]) => ({ name: k.replace(/-v(\d+)$/, "").replace(/-/g, " ").replace(/_/g, " "), count })).sort((a, b) => b.count - a.count);
+}
+
 export async function listingSeries(store: Store, slug: string, days: number, now = new Date()): Promise<Array<{ day: string; views: number; clicks: number }>> {
   const months = new Map((await store.list<ListingMonth>("listingStats", { where: ["slug", slug] })).map((m) => [m.month, m]));
   return Array.from({ length: days }, (_, i) => {

@@ -1,26 +1,31 @@
 # Production readiness
 
-29 December 2026, v0.15.0. "Ready" means built and tested here. It does not mean proven with your live accounts, which could not be reached from the build environment.
+30 December 2026, v0.19.0. "Ready" means built and tested here. It does not mean proven with your live accounts, which could not be reached from the build environment.
 
 **Verdict: ready for a preview deployment today. Launch without payments after docs/CHECKLIST.md passes. Turn payments on only after the test-mode run in docs/PAYMENTS.md.**
 
 | Area | State | What is left |
 |---|---|---|
 | Public site, search, guides | Ready | Set the site address in Vercel. The live site still says `launchlayer.example.com` |
-| Search visibility | Ready | 0 errors on 174 pages. Submit the sitemap. 20 titles are still over 65 characters |
+| Search visibility | Ready | 0 errors on 180 pages. Submit the sitemap. About 20 titles are still over 65 characters |
 | Operations dashboard | Ready | Try it with your real account |
+| Stacks, Circles, digest | Rebuilt and tested here | See KNOWN_LIMITATIONS.md. Dry-run the digest before turning it on |
+| Lumi, tour, check-up, 3D town | Ready | Try them on two real phones |
+| Launch film | Ready | Watch it once on an iPhone and an Android phone |
 | Support, link safety | Ready | Check Support daily: there are no emails yet |
 | Payments | **Built, not proven live** | Test-mode run, tax advice, legal review |
 | Accounts | Unchanged, plus safer deletion | Try sign-up and deletion on the preview |
 | Ads | Code ready, no publisher ID on the live site | See below |
 | Backups | Script tested on a local test database | Practise with a real test project |
-| Monitoring | Health address and error list | Add an uptime monitor |
+| Votes, posts, saves, reviews | Moved to the server | Deploy the rules, then try each once |
+| Daily check, change log | Ready | Needs CRON_SECRET. Look at Operations the next morning |
+| Monitoring | Health address, error list, “Needs a look” box | Add an uptime monitor for `/api/health` |
 | CI | Written, not yet run on GitHub | Push a branch and watch it |
-| Android | Rules and steps only | The app's code is not in this repository |
+| Android | Icons, splash and settings supplied, app not built | See PLAY_STORE.md |
 
 ## Must fix before relying on it
-1. **Vote counts can be inflated** by a signed-in user, because of an older database rule. Do not use votes for money or prizes until it is fixed and tested in Google's emulator.
-2. **Your v0.7–v0.13 work is not in this build.** Merge, do not overwrite.
+1. **Deploy the new `firestore.rules` after the site.** Until then votes can be faked and anyone can write to `events`. Steps in DEPLOYMENT.md.
+2. **Your current `main` does not build.** This release repairs it. Changes you made to shared files in v0.7–v0.13 were overwritten and are not in GitHub. See DEPLOYMENT.md, step 1.
 
 ## Ads: what was found and what changed
 | Finding | Action |
@@ -38,17 +43,16 @@ Google decides approval. Nothing here can guarantee it.
 ## Speed
 Measured on a test machine with Lighthouse's slow-phone settings. Your live numbers will differ.
 
-| | v0.14 | v0.15 |
-|---|---|---|
-| Home, JavaScript for first view (compressed) | 355 kB | 155 kB |
-| Tool page, same | 386 kB | 185 kB |
-| Home, everything downloaded | 568 KiB | 358 KiB |
-| `/demand`, main content visible | 5.7 s | 0.8 s |
-| Lighthouse performance | 57 to 88 | 83 to 93 |
-| Lighthouse accessibility | 98 to 100 | 100 |
-| Lighthouse SEO | Not measured | 100 |
+| | v0.14 | v0.15 | v0.16 |
+|---|---|---|---|
+| Home, JavaScript for first view (compressed) | 355 kB | 155 kB | 162 kB |
+| Home, everything downloaded | 568 KiB | 358 KiB | 336 KiB |
+| Lighthouse performance, five main pages | 57 to 88 | 83 to 93 | 92 to 99 |
+| Lighthouse accessibility and SEO | 98 to 100, not measured | 100, 100 | 100, 100 |
 
-Load, one process on that machine: 50 people at once gave about 300 pages a second, typically 129 ms, with no errors. 200 at once typically took 578 ms, also with no errors. This does not test Firestore or Vercel.
+The 3D town scored 69, on a machine with no graphics chip. Its 3D code loads only on that page.
+
+Load, measured on v0.15: one process on that machine: 50 people at once gave about 300 pages a second, typically 129 ms, with no errors. 200 at once typically took 578 ms, also with no errors. This does not test Firestore or Vercel.
 
 ## Asked for, and not built
 | Item | Why |

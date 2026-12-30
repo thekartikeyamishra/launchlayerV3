@@ -19,11 +19,13 @@ export function ApiGate({ need, local, children }: { need: Permission | "member"
   const { user, role: realRole, loading } = useAuth();
   const role: StaffRole | null = local ? "superadmin" : realRole;
   const call = useCallback<Call>(async (path, body, method) => {
-    const token = local ? "local-studio" : await user?.getIdToken();
-    if (!token) throw new ApiError("Sign in to continue.", 401);
+    if (!local && !user) throw new ApiError("Sign in to continue.", 401);
+    const send = async (fresh: boolean) => fetch(path, { method: method ?? (body === undefined ? "GET" : "POST"), headers: { Authorization: `Bearer ${local ? "local-studio" : await user!.getIdToken(fresh)}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" });
     let res: Response;
     try {
-      res = await fetch(path, { method: method ?? (body === undefined ? "GET" : "POST"), headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store" });
+      res = await send(false);
+      // An expired pass, or one from before the email was confirmed: ask for a new one, once.
+      if (!local && (res.status === 401 || (res.status === 403 && res.headers.get("X-Refresh") === "1"))) res = await send(true);
     } catch {
       throw new ApiError("No connection. Your work on this page is still here.", 0);
     }

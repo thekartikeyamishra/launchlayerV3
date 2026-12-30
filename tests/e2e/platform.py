@@ -28,7 +28,7 @@ async def main():
 
         # First visit: from interests to a useful pick
         await pg.goto(B)
-        await btn("Choose my interests").click(timeout=T); await btn("Generate images").click(); await btn("Write code").click()
+        await btn("Choose my interests").click(timeout=T); you = pg.locator("section[aria-labelledby=you]"); await you.get_by_role("button", name="Generate images").click(); await you.get_by_role("button", name="Write code").click()
         await btn("Show my picks").click()
         await expect(pg.get_by_role("heading", name="Picks for you today")).to_be_visible(timeout=T)
         await expect(pg.locator("section[aria-labelledby=you] li")).to_have_count(3, timeout=T)

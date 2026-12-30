@@ -13,12 +13,12 @@ import SearchBox from "./SearchBox";
 const NotificationsBell = dynamic(() => import("./NotificationsBell"), { ssr: false });
 const leave = async () => { const [{ signOut }, { auth }] = await Promise.all([import("firebase/auth"), import("@/lib/firebase")]); await signOut(auth()); };
 
-const NAV = [
+const NAV: Array<{ href: string; label: string; id?: string }> = [
   { href: "/tools", label: "AI Tools" },
   { href: "/tasks", label: "By task" },
-  { href: "/articles", label: "Articles" },
-  { href: "/demand", label: "Demand Board" },
-  { href: "/opportunities", label: "For builders" },
+  { href: "/checkup", label: "Check-up", id: "checkup-link" },
+  { href: "/stacks", label: "Real uses" },
+  { href: "/demand", label: "Demand board" },
 ];
 
 export default function Header() {
@@ -29,13 +29,15 @@ export default function Header() {
     <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
         <Link href="/" className="flex items-center gap-2 font-display text-lg font-bold tracking-tight text-[var(--ink)]">
-          <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-[var(--trust)] to-[#0b8bb0] text-sm text-white shadow-sm">L</span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a 1 KB vector gains nothing from the image service */}
+          <img src="/icons/lumi.svg" alt="" width="30" height="30" />
           LaunchLayer
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
           {NAV.map((item) => (
             <Link
               key={item.href}
+              id={item.id}
               href={item.href}
               className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                 pathname.startsWith(item.href)
@@ -88,7 +90,7 @@ export default function Header() {
               prefetch={false} // that page carries the whole sign-in SDK
               className="rounded-lg bg-[var(--trust)] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[var(--trust-strong)]"
             >
-              Sign in
+              Join free
             </Link>
           )}
         </div>
@@ -97,6 +99,7 @@ export default function Header() {
         {[...NAV, ...(user ? [{ href: "/saved", label: "My library" }] : []), ...(admin ? [{ href: "/admin", label: "Admin" }] : []), ...(can(role, "ops") ? [{ href: "/ops", label: "Operations" }] : []), ...(can(role, "seo") ? [{ href: "/studio", label: "Studio" }] : [])].map((item) => (
           <Link
             key={item.href}
+            data-tour={"id" in item ? item.id : undefined}
             href={item.href}
             className={`whitespace-nowrap rounded-lg px-3 py-1 text-sm font-medium ${
               pathname.startsWith(item.href) ? "bg-[var(--trust)]/10 text-[var(--trust-strong)]" : "text-[var(--muted)]"

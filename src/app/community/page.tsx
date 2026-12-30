@@ -5,6 +5,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { jsonLd } from "@/lib/json-ld";
 import CircleJoin from "@/components/CircleJoin";
 import { fetchApprovedStacks, fetchCircleCounts } from "@/lib/stacks-server";
 
@@ -35,7 +36,7 @@ export default async function CommunityPage() {
 
   return (
     <div className="space-y-12">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />
       <header className="max-w-3xl">
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">The people behind the tools</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-[var(--muted)]">

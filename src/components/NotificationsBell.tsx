@@ -85,13 +85,13 @@ export default function NotificationsBell() {
               {notes.map((n) => (
                 <li key={n.id}>
                   <Link
-                    href={`/demand/${n.postId}`}
+                    href={n.type === "listing" ? "/maker" : `/demand/${n.postId}`}
                     onClick={() => setOpen(false)}
                     className="block rounded-lg p-3 text-sm hover:bg-[var(--bg)]"
                   >
-                    <span className="font-semibold">{n.actorName}</span>{" "}
+                    {n.type === "listing" ? <><span className="font-semibold">{n.postTitle}</span> {n.actorName === "live" ? "is live on LaunchLayer. See its page and claim it." : "was sent back. Read why, fix it, and send it again."}</> : <><span className="font-semibold">{n.actorName}</span>{" "}
                     {n.type === "claim" ? "built a solution for" : "commented on"}{" "}
-                    <span className="font-medium text-[var(--trust-strong)]">{n.postTitle}</span>
+                    <span className="font-medium text-[var(--trust-strong)]">{n.postTitle}</span></>}
                   </Link>
                 </li>
               ))}

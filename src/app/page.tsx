@@ -6,9 +6,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import SearchBox from "@/components/SearchBox";
 import ToolCard from "@/components/ToolCard";
+import QuickPick, { type Pick } from "@/components/QuickPick";
+import Tour from "@/components/Tour";
+import { PRICING_LABELS } from "@/lib/directory-types";
 import ForYou from "@/components/ForYou";
 import HomeDemand from "@/components/HomeDemand";
 import Sponsored from "@/components/Sponsored";
+import LaunchFilm from "@/components/LaunchFilm";
 import AppDownload from "@/components/AppDownload";
 import PointerGlow from "@/components/PointerGlow";
 import { getAllTools, TASKS, TOOL_CATEGORIES, toolsForTask } from "@/lib/directory";
@@ -50,6 +54,14 @@ export default async function HomePage() {
   const [tools, published] = await Promise.all([getAllTools(), listPublished()]);
   const latest = published.slice(0, 3);
   const picks = PICKS.map((s) => tools.find((t) => t.slug === s)).filter((t) => t !== undefined);
+  // One free or free-plan answer per job, chosen in the same order as the guide.
+  const quick: Pick[] = POPULAR.flatMap((slug) => {
+    const task = TASKS.find((t) => t.slug === slug);
+    const list = toolsForTask(tools, slug);
+    const free = list.filter((x) => x.pricing === "free" || x.pricing === "freemium");
+    const t = free.find((x) => PICKS.includes(x.slug)) ?? free[0] ?? list[0];
+    return task && t ? [{ task: slug, title: task.title, tip: task.lookFor[0] ?? "Try it on one real job first.", others: list.length - 1, tool: { slug: t.slug, name: t.name, url: t.url, bestFor: t.bestFor, limit: t.cons[0] ?? "Check the official site for limits.", price: PRICING_LABELS[t.pricing] } }] : [];
+  });
   const popular = POPULAR.map((s) => TASKS.find((t) => t.slug === s)).filter((t) => t !== undefined);
 
   const faqLd = {
@@ -77,18 +89,13 @@ export default async function HomePage() {
           Find the right AI <span className="text-gradient">for the job.</span>
         </h1>
         <p className="anim-rise anim-d-2 mx-auto mt-5 max-w-xl text-base text-[var(--muted)] sm:text-lg">
-          Describe the task in your own words. Get a short, honest list of tools that do it — with what they cost, what they&apos;re best at, and reviews from people who actually used them.
+          Describe the task in your own words. Get a short, honest list of tools that do it, what they cost, and what to watch out for.
         </p>
         <div className="anim-rise anim-d-3 mx-auto mt-8 max-w-2xl">
           <SearchBox />
         </div>
-        <nav aria-label="Popular tasks" className="anim-rise anim-d-4 mx-auto mt-5 flex max-w-3xl flex-wrap justify-center gap-2">
-          {popular.map((t) => (
-            <Link key={t.slug} href={`/tasks/${t.slug}`} className="press rounded-full border border-[var(--line)] bg-white px-3.5 py-1.5 text-sm text-[var(--ink)] hover:border-[var(--trust)] hover:text-[var(--trust-strong)]">
-              {t.title}
-            </Link>
-          ))}
-        </nav>
+        <QuickPick picks={quick} />
+        <Tour />
         <PointerGlow targetId="hero" />
         <p className="anim-rise anim-d-4 mt-6 text-sm text-[var(--muted)]">
           <strong className="tabular-nums text-[var(--ink)]">{tools.length}</strong> hand-reviewed tools ·{" "}
@@ -97,6 +104,8 @@ export default async function HomePage() {
       </section>
 
       <ForYou tasks={popular.map((t) => ({ slug: t.slug, title: t.title }))} />
+
+      <LaunchFilm />
 
       {/* Tasks */}
       <section aria-labelledby="tasks-heading">

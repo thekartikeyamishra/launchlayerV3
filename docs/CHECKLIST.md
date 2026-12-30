@@ -3,7 +3,7 @@
 Do these in order. Stop at the first one that fails.
 
 ## Before merging
-- [ ] The new code is on a branch, and your newer local work (v0.7–v0.13) is committed. See docs/DEPLOYMENT.md, step 1
+- [ ] The patch is on a branch made from `main` at `45eecc3`. See docs/DEPLOYMENT.md, step 1
 - [ ] `pnpm-lock.yaml` and `public/llms.txt` are gone
 - [ ] `npm ci` then `npm run verify` finishes without errors
 - [ ] `npm run backup` made a file, and you moved it somewhere encrypted
@@ -24,6 +24,14 @@ Do these in order. Stop at the first one that fails.
 - [ ] Sign up, verify the email, save a tool, write a review, delete the test account
 - [ ] Operations opens for you, and not for an ordinary account
 - [ ] Operations → Developer → **Run checks**: everything Fine
+- [ ] Do the check-up, share it, and open the link on another phone
+- [ ] Install the site on an Android phone and an iPhone: icon, splash, sound button
+- [ ] Deploy the database rules, then vote, save, comment and review once each
+- [ ] Open a tool, come back the next day, and answer the question
+- [ ] The morning after: Operations has no “Needs a look” box
+- [ ] Play the film on the home page, with sound, on both phones
+- [ ] Walk around Lumi's town on a cheap phone
+- [ ] Publish one stack: send, approve in Operations → Stacks, see it on `/stacks`
 - [ ] Send a support request, reply from Operations, see the reply
 
 ## Payments (leave the keys empty to launch without them)

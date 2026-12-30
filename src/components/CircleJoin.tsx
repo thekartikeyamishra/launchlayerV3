@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { fetchMyCircle, joinCircle } from "@/lib/db";
+import { fetchMyCircle, joinCircle } from "@/lib/community-client";
 import { CIRCLE_CITIES, CIRCLE_ROLES } from "@/lib/stacks";
 import { logEvent } from "@/lib/analytics";
 import { Button, Field, LinkButton, Select, TextInput } from "./ui";

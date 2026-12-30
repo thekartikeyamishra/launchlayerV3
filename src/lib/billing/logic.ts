@@ -68,6 +68,15 @@ export function entitlementOf(orders: Order[], now = Date.now()): Entitlement {
   return { pro: live.length > 0, until: live[0]?.periodEnd ?? null, order: live[0] ?? null, upcoming };
 }
 
+/** Plus: bought for a year at a time, and included with Maker Pro. */
+export function plusOf(orders: Order[], now = Date.now()): { plus: boolean; until: string | null; bought: boolean } {
+  const ends = orders.filter((o) => o.sku === "plus_year" && o.status === "paid" && !o.accessEnded && o.periodEnd).map((o) => o.periodEnd!).sort();
+  const until = ends.at(-1) ?? null;
+  const bought = until !== null && Date.parse(until) > now;
+  const maker = entitlementOf(orders, now);
+  return { plus: bought || maker.pro, until: bought ? until : maker.until, bought };
+}
+
 export const refundable = (p: Payment) => (p.status === "captured" ? Math.max(0, p.amount - p.refunded - p.refundPending) : 0);
 
 /** The next free sponsored slot: now if one is open, otherwise when the earliest booking ends. */

@@ -11,7 +11,7 @@ import { fetchActivePosts } from "@/lib/demand-server";
 export const revalidate = 600;
 
 export default async function DemandPage() {
-  const latest = await fetchActivePosts(20, 600);
+  const latest = await fetchActivePosts(20);
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">

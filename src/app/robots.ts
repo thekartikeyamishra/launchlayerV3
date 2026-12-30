@@ -16,7 +16,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
       {
         userAgent: "*",
         allow: ["/", "/api/v1/", "/llms.txt", "/llms-full.txt", "/openapi.json"],
-        disallow: ["/admin", "/studio", "/ops", "/billing", "/support", "/leaving", "/account", "/maker", "/sign-in", "/saved", "/compare?", "/api/mcp", "/api/telegram", "/api/studio", "/api/claims", "/api/cron", "/api/ops", "/api/billing", "/api/support", "/api/webhooks", "/api/me"],
+        disallow: ["/admin", "/studio", "/ops", "/billing", "/support", "/leaving", "/account", "/maker", "/sign-in", "/saved", "/compare?", "/api/mcp", "/api/telegram", "/api/studio", "/api/claims", "/api/cron", "/api/ops", "/api/billing", "/api/support", "/api/webhooks", "/api/me", "/api/community", "/api/ai-stack", "/api/digest"],
       },
       // Set by staff in Studio → Settings. Search and training crawlers are controlled separately.
       ...(blocked.length ? [{ userAgent: blocked, disallow: ["/"] }] : []),

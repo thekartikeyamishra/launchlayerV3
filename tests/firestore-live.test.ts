@@ -5,6 +5,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import { withBudget, type UsageDay } from "@/lib/server/ai/budget";
 import type { Actor } from "@/lib/server/api";
+import { addPost, forgetBoard, setMember, setSaved } from "@/lib/server/board";
 import { addQuestions, contentOf, createArticle, decideOpportunity, listOpportunities, listVersions, refreshOpportunities, saveArticle, transitionArticle } from "@/lib/server/content-service";
 import { FirestoreStore } from "@/lib/server/store";
 import type { PublishedArticle } from "@/lib/content/types";
@@ -43,6 +44,25 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("Firestore client", () => 
     await transitionArticle(store, actor, s.id, { to: "PUBLISHED" });
     expect(await store.get<PublishedArticle>("publishedArticles", a.slug)).toMatchObject({ withdrawn: false, title: `Guide ${tag}` });
   });
+  it("changes several documents together, in subcollections too, and counts each person once", async () => {
+    const who = (uid: string): Actor => ({ ...actor, uid, name: uid, role: null });
+    const tag = `v${Date.now().toString(36)}`;
+    const id = await addPost(store, who(`${tag}-author`), { title: "Reads old bills", description: "Hundreds of paper bills, one total.", category: "x", budgetBand: "unspecified", urgency: "exploring", tags: [] } as never);
+    const votes = Array.from({ length: 12 }, (_, i) => who(`${tag}-${i}`));
+    // One at a time: the open-source emulator used here does not isolate transactions, so it loses
+    // simultaneous writes that Google's database is documented to serialise. Simultaneous votes are
+    // tested against the in-memory store in failsafe.test.ts.
+    for (const a of [...votes, votes[0]!, votes[0]!]) await setMember(store, a, id, "votes", true);
+    expect(await store.get(`demandPosts`, id)).toMatchObject({ voteCount: 12 });
+    expect(await store.list(`demandPosts/${id}/votes`)).toHaveLength(12);
+    expect((await store.get<{ createdAt: { toDate(): Date } }>("demandPosts", id))!.createdAt.toDate()).toBeInstanceOf(Date);
+    await setMember(store, votes[0]!, id, "votes", false);
+    expect(await store.get(`demandPosts/${id}/votes`, votes[0]!.uid)).toBeNull();
+    await setSaved(store, votes[1]!, { slug: tag, name: "T" }, true);
+    await forgetBoard(store, votes[1]!.uid);
+    expect(await store.get("toolStats", tag)).toEqual({ saveCount: 0 });
+    await expect(store.txMany([["demandPosts", id]], () => { throw new Error("stop"); })).rejects.toThrow("stop");
+  }, 60_000);
   it("keeps the AI budget correct", async () => {
     const now = new Date(Date.UTC(2020, 0, 1 + Math.floor(Math.random() * 9999)));
     await withBudget(store, { uid: "u", task: "t", estimate: 10 }, async () => ({ inputTokens: 5, outputTokens: 5, cachedTokens: 0 }), {}, now);

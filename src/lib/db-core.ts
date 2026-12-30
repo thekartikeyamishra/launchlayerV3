@@ -4,18 +4,15 @@
 // Performance: keyset pagination on lists; transactions for counter integrity.
 
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
   getDoc,
   getCountFromServer,
   getDocs,
-  increment,
   limit,
   orderBy,
   query,
-  runTransaction,
   serverTimestamp,
   setDoc,
   startAfter,
@@ -38,7 +35,6 @@ import type {
   ToolSubmission,
   UserProfile,
 } from "./types";
-import { slugify } from "./demand-search";
 import { asRole, type StaffRole } from "./roles";
 import type { DemandPostInput, ToolReviewInput, ToolSubmissionInput } from "./schemas";
 
@@ -108,25 +104,10 @@ export async function isAdmin(uid: string): Promise<boolean> {
 
 // ---------- demand posts ----------
 
-export async function createDemandPost(
-  input: DemandPostInput,
-  authorId: string,
-  authorName: string,
-): Promise<string> {
-  const ref = await addDoc(collection(db(), "demandPosts"), {
-    ...input,
-    authorId,
-    authorName,
-    status: "active",
-    voteCount: 0,
-    followCount: 0,
-    commentCount: 0,
-    claimCount: 0,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-  return ref.id;
-}
+/** Contributions go through the server, which checks limits and keeps counts honest. */
+const board = async <T>(body: object): Promise<T> => (await import("./community-client")).api<T>("/api/board", body);
+
+export const createDemandPost = async (post: DemandPostInput): Promise<string> => (await board<{ id: string }>({ action: "post", post })).id;
 
 export interface PostPage {
   posts: DemandPost[];
@@ -168,37 +149,12 @@ export async function fetchMyPosts(uid: string): Promise<DemandPost[]> {
   return snap.docs.map(postFromSnap);
 }
 
-// ---------- votes & follows (idempotent toggles via transactions) ----------
+// ---------- votes & follows ----------
 
-async function toggleMembership(
-  postId: string,
-  sub: "votes" | "follows",
-  counterField: "voteCount" | "followCount",
-  uid: string,
-): Promise<boolean> {
-  const database = db();
-  const postRef = doc(database, "demandPosts", postId);
-  const memberRef = doc(database, "demandPosts", postId, sub, uid);
-  return runTransaction(database, async (tx) => {
-    const member = await tx.get(memberRef);
-    if (member.exists()) {
-      tx.delete(memberRef);
-      tx.update(postRef, { [counterField]: increment(-1), updatedAt: serverTimestamp() });
-      return false;
-    }
-    tx.set(memberRef, { createdAt: serverTimestamp() });
-    tx.update(postRef, { [counterField]: increment(1), updatedAt: serverTimestamp() });
-    return true;
-  });
-}
+export const setVote = (id: string, on: boolean) => board<{ on: boolean; count: number }>({ action: "vote", id, on });
+export const setFollow = (id: string, on: boolean) => board<{ on: boolean; count: number }>({ action: "follow", id, on });
 
-export function toggleVote(postId: string, uid: string): Promise<boolean> {
-  return toggleMembership(postId, "votes", "voteCount", uid);
-}
-
-export function toggleFollow(postId: string, uid: string): Promise<boolean> {
-  return toggleMembership(postId, "follows", "followCount", uid);
-}
+export const withdrawPost = (id: string) => board({ action: "withdraw", id });
 
 export async function hasMembership(postId: string, sub: "votes" | "follows", uid: string): Promise<boolean> {
   const snap = await getDoc(doc(db(), "demandPosts", postId, sub, uid));
@@ -223,25 +179,7 @@ export async function fetchComments(postId: string): Promise<DemandComment[]> {
   });
 }
 
-export async function addComment(
-  post: { id: string; authorId: string; title: string },
-  uid: string,
-  authorName: string,
-  body: string,
-): Promise<void> {
-  const database = db();
-  await addDoc(collection(database, "demandPosts", post.id, "comments"), {
-    authorId: uid,
-    authorName,
-    body,
-    createdAt: serverTimestamp(),
-  });
-  await updateDoc(doc(database, "demandPosts", post.id), {
-    commentCount: increment(1),
-    updatedAt: serverTimestamp(),
-  });
-  await notifyPostAuthor(post, uid, authorName, "comment");
-}
+export const addComment = (id: string, body: string) => board<{ id: string }>({ action: "comment", id, body });
 
 // ---------- claims ----------
 
@@ -263,48 +201,9 @@ export async function fetchClaims(postId: string): Promise<DemandClaim[]> {
   });
 }
 
-export async function addClaim(
-  post: { id: string; authorId: string; title: string },
-  uid: string,
-  creatorName: string,
-  input: { title: string; description: string; listingUrl: string },
-): Promise<void> {
-  const database = db();
-  await addDoc(collection(database, "demandPosts", post.id, "claims"), {
-    creatorId: uid,
-    creatorName,
-    ...input,
-    createdAt: serverTimestamp(),
-  });
-  await updateDoc(doc(database, "demandPosts", post.id), {
-    claimCount: increment(1),
-    updatedAt: serverTimestamp(),
-  });
-  await notifyPostAuthor(post, uid, creatorName, "claim");
-}
+export const addClaim = (id: string, claim: { title: string; description: string; listingUrl: string }) => board<{ id: string }>({ action: "claim", id, claim });
 
 // ---------- in-app notifications ----------
-
-async function notifyPostAuthor(
-  post: { id: string; authorId: string; title: string },
-  actorUid: string,
-  actorName: string,
-  type: "claim" | "comment",
-): Promise<void> {
-  if (post.authorId === actorUid) return; // never notify yourself
-  try {
-    await addDoc(collection(db(), "users", post.authorId, "notifications"), {
-      type,
-      postId: post.id,
-      postTitle: post.title,
-      actorName,
-      read: false,
-      createdAt: serverTimestamp(),
-    });
-  } catch {
-    // A failed notification must never fail the action itself.
-  }
-}
 
 export async function fetchNotifications(uid: string): Promise<AppNotification[]> {
   const snap = await getDocs(
@@ -365,23 +264,7 @@ export async function lookupUsers(term: string): Promise<Array<{ uid: string; pr
 
 // ---------- reports ----------
 
-export async function reportContent(
-  reporterId: string,
-  targetType: Report["targetType"],
-  targetPath: string,
-  targetLabel: string,
-  reason: string,
-): Promise<void> {
-  await addDoc(collection(db(), "reports"), {
-    reporterId,
-    targetType,
-    targetPath,
-    targetLabel,
-    reason,
-    status: "open",
-    createdAt: serverTimestamp(),
-  });
-}
+export const reportContent = (targetType: Report["targetType"], targetPath: string, targetLabel: string, reason: string) => board({ action: "report", targetType, targetPath, targetLabel: targetLabel.slice(0, 120), reason });
 
 // ---------- opportunity stats (client-side aggregation, v1 scale) ----------
 
@@ -446,25 +329,7 @@ export async function isToolSaved(uid: string, slug: string): Promise<boolean> {
   return snap.exists();
 }
 
-/** Toggles a save and keeps the public save counter in step (transaction). Returns new state. */
-export async function toggleToolSave(uid: string, tool: { slug: string; name: string }): Promise<boolean> {
-  const database = db();
-  const savedRef = doc(database, "users", uid, "savedTools", tool.slug);
-  const statsRef = doc(database, "toolStats", tool.slug);
-  return runTransaction(database, async (tx) => {
-    const [saved, stats] = await Promise.all([tx.get(savedRef), tx.get(statsRef)]);
-    const current = stats.exists() ? Number(stats.data().saveCount ?? 0) : 0;
-    if (saved.exists()) {
-      tx.delete(savedRef);
-      if (stats.exists() && current > 0) tx.update(statsRef, { saveCount: current - 1 });
-      return false;
-    }
-    tx.set(savedRef, { slug: tool.slug, name: tool.name, note: "", createdAt: serverTimestamp() });
-    if (stats.exists()) tx.update(statsRef, { saveCount: current + 1 });
-    else tx.set(statsRef, { saveCount: 1 });
-    return true;
-  });
-}
+export const setToolSaved = (slug: string, on: boolean) => board<{ on: boolean; count: number }>({ action: "save", slug, on });
 
 export async function fetchToolSaveCount(slug: string): Promise<number> {
   const snap = await getDoc(doc(db(), "toolStats", slug));
@@ -510,34 +375,10 @@ export async function fetchToolReviews(slug: string): Promise<ToolReview[]> {
   });
 }
 
-/** One review per person per tool — the document id enforces it (see firestore.rules). */
-export async function upsertToolReview(
-  slug: string,
-  uid: string,
-  authorName: string,
-  input: ToolReviewInput,
-): Promise<void> {
-  const ref = doc(db(), "toolReviews", `${slug}__${uid}`);
-  const existing = await getDoc(ref);
-  await setDoc(ref, {
-    toolSlug: slug,
-    authorId: uid,
-    authorName,
-    ...input,
-    createdAt: existing.exists() ? (existing.data().createdAt ?? serverTimestamp()) : serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-}
+/** One review per person per tool: sending again replaces it. */
+export const upsertToolReview = (slug: string, review: ToolReviewInput) => board({ action: "review", slug, review });
 
-export async function submitTool(uid: string, name: string, input: ToolSubmissionInput): Promise<void> {
-  await addDoc(collection(db(), "toolSubmissions"), {
-    ...input,
-    submitterId: uid,
-    submitterName: name,
-    status: "pending",
-    createdAt: serverTimestamp(),
-  });
-}
+export const submitTool = (tool: ToolSubmissionInput) => board({ action: "submit", tool });
 
 export async function fetchPendingSubmissions(): Promise<ToolSubmission[]> {
   const snap = await getDocs(
@@ -556,40 +397,12 @@ export async function fetchPendingSubmissions(): Promise<ToolSubmission[]> {
       category: String(d.category ?? ""),
       pricing: String(d.pricing ?? ""),
       isMaker: Boolean(d.isMaker),
+      tasks: Array.isArray(d.tasks) ? d.tasks.map(String) : [],
+      usesAi: d.usesAi !== false,
       status: (d.status ?? "pending") as ToolSubmission["status"],
       createdAt: d.createdAt ?? null,
     };
   });
-}
-
-/** Admin: publish a submission as a live community listing. */
-export async function approveSubmission(sub: ToolSubmission): Promise<string> {
-  const slug = slugify(sub.name) || sub.id;
-  const database = db();
-  await setDoc(doc(database, "tools", slug), {
-    name: sub.name,
-    url: sub.url,
-    maker: sub.isMaker ? sub.submitterName : "",
-    tagline: sub.tagline,
-    description: sub.description,
-    category: sub.category,
-    pricing: sub.pricing,
-    tasks: [],
-    api: false,
-    openSource: false,
-    platforms: ["Web"],
-    pros: [],
-    cons: [],
-    bestFor: "",
-    reviewedAt: new Date().toISOString().slice(0, 10),
-    submissionId: sub.id,
-  });
-  await updateDoc(doc(database, "toolSubmissions", sub.id), { status: "approved", slug });
-  return slug;
-}
-
-export async function rejectSubmission(id: string): Promise<void> {
-  await updateDoc(doc(db(), "toolSubmissions", id), { status: "rejected" });
 }
 
 // ---------- personal data: export + erasure (DPDP Act 2023 / GDPR) ----------
@@ -612,20 +425,9 @@ export async function fetchMyReviews(uid: string): Promise<ToolReview[]> {
   });
 }
 
-/** Removes everything personal we can remove client-side: library, notes, notifications, reviews, profile. */
+/** The profile itself. Everything else personal is removed by the server first (/api/me). */
 export async function deleteMyPersonalData(uid: string): Promise<void> {
-  const database = db();
-  const [saved, notes, reviews] = await Promise.all([
-    getDocs(query(collection(database, "users", uid, "savedTools"), limit(500))),
-    getDocs(query(collection(database, "users", uid, "notifications"), limit(500))),
-    getDocs(query(collection(database, "toolReviews"), where("authorId", "==", uid), limit(500))),
-  ]);
-  await Promise.all([
-    ...saved.docs.map((d) => deleteDoc(d.ref)),
-    ...notes.docs.map((d) => deleteDoc(d.ref)),
-    ...reviews.docs.map((d) => deleteDoc(d.ref)),
-  ]);
-  await deleteDoc(doc(database, "users", uid));
+  await deleteDoc(doc(db(), "users", uid));
 }
 
 // ---------- staff (admin panel) ----------
@@ -673,7 +475,6 @@ export interface HealthCounts {
   communityTools: number;
   pendingSubmissions: number | null;
   openReports: number | null;
-  events7d: number;
   signupsByDay: Array<{ day: string; count: number }>;
 }
 
@@ -690,7 +491,7 @@ export async function fetchHealthCounts(canModerate: boolean, canEdit: boolean):
     }
   };
   const days = Array.from({ length: 14 }, (_, i) => 13 - i);
-  const [users, users7d, activePosts, reviews, communityTools, pendingSubmissions, openReports, events7d, ...signups] = await Promise.all([
+  const [users, users7d, activePosts, reviews, communityTools, pendingSubmissions, openReports, ...signups] = await Promise.all([
     c(collection(database, "users")),
     c(query(collection(database, "users"), where("createdAt", ">=", since(7)))),
     c(query(collection(database, "demandPosts"), where("status", "==", "active"))),
@@ -698,7 +499,6 @@ export async function fetchHealthCounts(canModerate: boolean, canEdit: boolean):
     c(collection(database, "tools")),
     canEdit || canModerate ? c(query(collection(database, "toolSubmissions"), where("status", "==", "pending"))) : Promise.resolve(-1),
     canModerate ? c(query(collection(database, "reports"), where("status", "==", "open"))) : Promise.resolve(-1),
-    c(query(collection(database, "events"), where("createdAt", ">=", since(7)))),
     ...days.map((d) => {
       const start = new Date(now - d * 86400_000);
       start.setHours(0, 0, 0, 0);
@@ -714,7 +514,6 @@ export async function fetchHealthCounts(canModerate: boolean, canEdit: boolean):
     communityTools,
     pendingSubmissions: pendingSubmissions === -1 ? null : pendingSubmissions,
     openReports: openReports === -1 ? null : openReports,
-    events7d,
     signupsByDay: days.map((d, i) => {
       const day = new Date(now - d * 86400_000);
       return { day: day.toLocaleDateString("en-IN", { day: "numeric", month: "short" }), count: signups[i] ?? 0 };

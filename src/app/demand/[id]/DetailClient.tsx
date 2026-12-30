@@ -15,9 +15,10 @@ import {
   fetchComments,
   fetchDemandPost,
   hasMembership,
-  toggleFollow,
-  toggleVote,
+  setFollow,
+  setVote,
 } from "@/lib/db";
+import { say } from "@/lib/community-client";
 import type { DemandClaim, DemandComment, DemandPost } from "@/lib/types";
 import { BUDGET_LABELS, URGENCY_LABELS } from "@/lib/categories";
 import { claimSchema, commentSchema } from "@/lib/schemas";
@@ -102,13 +103,14 @@ export default function DetailClient({ id }: { id: string }) {
     setVoted(nextVoted);
     setPost({ ...post, voteCount: post.voteCount + (nextVoted ? 1 : -1) });
     try {
-      const result = await toggleVote(post.id, user.uid);
+      const { on: result, count } = await setVote(post.id, nextVoted);
+      setPost({ ...post, voteCount: count });
       if (result) markMission("voted");
       logEvent(result ? "demand_post.voted.v1" : "demand_post.unvoted.v1", { category: post.category });
-    } catch {
+    } catch (e) {
       setVoted(previous.voted);
       setPost({ ...post, voteCount: previous.count });
-      setError("Your vote didn't save. Try again.");
+      setError(say(e, "Your vote didn't save. Try again."));
     }
   };
 
@@ -124,12 +126,13 @@ export default function DetailClient({ id }: { id: string }) {
     setFollowed(next);
     setPost({ ...post, followCount: post.followCount + (next ? 1 : -1) });
     try {
-      const result = await toggleFollow(post.id, user.uid);
+      const { on: result, count } = await setFollow(post.id, next);
+      setPost({ ...post, followCount: count });
       logEvent(result ? "demand_post.followed.v1" : "demand_post.unfollowed.v1", { category: post.category });
-    } catch {
+    } catch (e) {
       setFollowed(previous.followed);
       setPost({ ...post, followCount: previous.count });
-      setError("Follow didn't save. Try again.");
+      setError(say(e, "Follow didn't save. Try again."));
     }
   };
 
@@ -142,12 +145,12 @@ export default function DetailClient({ id }: { id: string }) {
     setBusy(true);
     setError("");
     try {
-      await addComment({ id: post.id, authorId: post.authorId, title: post.title }, user.uid, user.displayName ?? "Member", parsed.data.body);
+      await addComment(post.id, parsed.data.body);
       logEvent("demand_comment.created.v1", { category: post.category });
       setCommentBody("");
       await load();
-    } catch {
-      setError("Your comment couldn't be posted. Try again.");
+    } catch (e) {
+      setError(say(e, "Your comment couldn't be posted. Try again."));
     } finally {
       setBusy(false);
     }
@@ -161,13 +164,13 @@ export default function DetailClient({ id }: { id: string }) {
     setBusy(true);
     setError("");
     try {
-      await addClaim({ id: post.id, authorId: post.authorId, title: post.title }, user.uid, user.displayName ?? "Creator", parsed.data);
+      await addClaim(post.id, parsed.data);
       logEvent("demand_claim.created.v1", { category: post.category });
       setClaimForm({ title: "", description: "", listingUrl: "" });
       setClaimOpen(false);
       await load();
-    } catch {
-      setError("Your solution couldn't be attached. Try again.");
+    } catch (e) {
+      setError(say(e, "Your solution couldn't be attached. Try again."));
     } finally {
       setBusy(false);
     }

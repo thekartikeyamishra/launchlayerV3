@@ -12,6 +12,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import LumiFace, { type Mood } from "./LumiFace";
 import { logEvent } from "@/lib/analytics";
+import { sfx } from "@/lib/sfx";
+import SoundToggle from "./SoundToggle";
 
 type Lang = "en" | "hi";
 
@@ -173,7 +175,8 @@ export default function Assistant() {
       setInput("");
       setMsgs((m) => [...m, { from: "you", text: q }]);
       setBusy(true);
-      setMood("thinking");
+      setMood("searching");
+      sfx("searching");
       logEvent("hero.searched.v1", { length: q.length, source: "lumi", lang });
       try {
         const res = await fetch(`/api/v1/tools?limit=3&q=${encodeURIComponent(q)}`);
@@ -182,13 +185,16 @@ export default function Assistant() {
         if (data.tools.length === 0) {
           setMsgs((m) => [...m, { from: "lumi", text: T[lang].nothing, postUrl: data.noMatch?.postRequestUrl ?? `/demand/new?title=${encodeURIComponent(q)}` }]);
           flash("sad", 2200);
+          sfx("sad");
         } else {
           setMsgs((m) => [...m, { from: "lumi", text: T[lang].found(data.tools.length), tools: data.tools, guide: data.relatedGuides[0], query: q }]);
           flash(data.tools.length >= 3 ? "excited" : "happy", 2000);
+          sfx("happy");
         }
       } catch {
         setMsgs((m) => [...m, { from: "lumi", text: T[lang].error }]);
-        flash("sad");
+        flash("dizzy", 2200);
+        sfx("dizzy");
       } finally {
         setBusy(false);
       }
@@ -210,11 +216,12 @@ export default function Assistant() {
       const text = e.results[0]?.[0]?.transcript ?? "";
       if (text) void ask(text);
     };
-    rec.onend = () => setListening(false);
+    rec.onend = () => { setListening(false); setMood((m) => (m === "listening" ? "idle" : m)); };
     rec.onerror = () => setListening(false);
     recRef.current = rec;
     setListening(true);
-    setMood("surprised");
+    setMood("listening");
+    sfx("listening");
     try {
       rec.start();
     } catch {
@@ -222,12 +229,12 @@ export default function Assistant() {
     }
   };
 
-  if (pathname.startsWith("/admin")) return null;
+  if (pathname.startsWith("/admin") || pathname === "/world") return null;
 
   const toLocal = (u: string) => u.replace(/^https?:\/\/[^/]+/, "") || "/";
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 print:hidden">
+    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-40 flex flex-col items-end gap-3 print:hidden">
       {open && (
         <div
           role="dialog"
@@ -247,6 +254,7 @@ export default function Assistant() {
                 </button>
               ))}
             </div>
+            <SoundToggle />
             <button onClick={() => setOpen(false)} aria-label={t.close} className="press rounded-full p-1.5 text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)]">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
@@ -320,16 +328,18 @@ export default function Assistant() {
         ref={btnRef}
         onClick={() => {
           setOpen((o) => !o);
-          flash(open ? "wink" : "excited", 1100);
+          flash(open ? "wink" : "hello", 1800);
+          sfx(open ? "tap" : "hello");
         }}
         onMouseEnter={() => setMood((m) => (m === "idle" || m === "sleepy" ? "happy" : m))}
         onMouseLeave={() => setMood((m) => (m === "happy" ? "idle" : m))}
         onDoubleClick={() => flash("love", 1800)}
+        id="lumi-button"
         aria-label={t.open}
         aria-expanded={open}
-        className="press group relative grid h-16 w-16 place-items-center rounded-full bg-white shadow-[0_10px_30px_-10px_rgba(14,124,102,0.6)] ring-1 ring-[var(--line)] transition-transform hover:-translate-y-0.5"
+        className="press group relative grid h-16 w-16 place-items-center rounded-full bg-[#ffd561] shadow-[0_10px_30px_-10px_rgba(14,124,102,0.6)] ring-1 ring-[var(--line)] transition-transform hover:-translate-y-0.5"
       >
-        <LumiFace mood={mood} look={look} size={52} />
+        <LumiFace mood={mood} look={look} size={50} />
         {!open && (
           <span className="pointer-events-none absolute right-full mr-3 hidden whitespace-nowrap rounded-full bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 sm:block">
             {lang === "hi" ? "AI टूल पूछें" : "Ask Lumi"}

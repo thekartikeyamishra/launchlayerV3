@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { logEvent } from "@/lib/analytics";
 import { PRICING_LABELS, type PricingModel, type Tool } from "@/lib/directory-types";
+import type { MySubmission } from "@/lib/server/submissions";
 import type { Claim, ListingEdit } from "@/lib/server/claims-service";
 import { Button, Field, Skeleton, TextArea, TextInput } from "./ui";
 import { LineChart } from "./ops/charts";
@@ -21,12 +22,16 @@ export default function MakerPanel({ tools }: { tools: Array<{ slug: string; nam
   const [rows, setRows] = useState<Row[] | null>(null);
   const [pro, setPro] = useState(false);
   const [name, setName] = useState("");
-  const load = useCallback(async () => { try { const d = await call<Data>("/api/claims"); setRows(d.claims); setPro(d.pro); } catch (e) { setNotice({ tone: "error", text: (e as Error).message }); setRows([]); } }, [call, setNotice]);
+  const [sent, setSent] = useState<MySubmission[]>([]);
+  const load = useCallback(async () => { void call<{ submissions: MySubmission[] }>("/api/submissions").then((r) => setSent(r.submissions)).catch(() => undefined); try { const d = await call<Data>("/api/claims"); setRows(d.claims); setPro(d.pro); } catch (e) { setNotice({ tone: "error", text: (e as Error).message }); setRows([]); } }, [call, setNotice]);
   useEffect(() => { void load(); }, [load]);
   const chosen = tools.find((t) => t.name.toLowerCase() === name.trim().toLowerCase());
   return (
     <div className="space-y-6">
       <NoticeBar notice={notice} />
+      {rows !== null && sent.filter((s) => !rows.some((r) => r.slug && r.slug === s.slug)).length > 0 && <section aria-labelledby="sent" className={`${panel} p-5`}><h2 id="sent" className="font-display text-xl font-bold">What you sent us</h2><ul className="mt-3 divide-y divide-[var(--line)]">{sent.filter((s) => !rows.some((r) => r.slug && r.slug === s.slug)).map((s) => (
+        <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><span><span className="font-semibold">{s.name}</span><span className="block text-[var(--muted)]">{s.status === "pending" ? "A person is going to read it. You will get a notification here either way." : s.status === "approved" ? "Live. Claim it to see how many people looked and clicked." : `Sent back: ${s.note || "it did not fit our policy."}`}</span></span>
+          {s.status === "approved" ? <span className="flex gap-2"><Link href={`/tools/${s.slug}`} className="press rounded-lg border border-[var(--line)] px-4 py-2 text-sm font-semibold">See it</Link><Button disabled={Boolean(busy)} onClick={() => void run("start", async () => { await call("/api/claims", { action: "start", slug: s.slug }); logEvent("listing.claimed.v1"); await load(); return `Next: prove you control ${s.name}'s website.`; })}>Claim it</Button></span> : s.status === "rejected" ? <Link href="/submit" className="press rounded-lg border border-[var(--line)] px-4 py-2 text-sm font-semibold">Send it again</Link> : null}</li>))}</ul></section>}
       {rows === null ? <Skeleton className="h-40" /> : rows.map((r) => <ClaimCard key={r.id} r={r} pro={pro} busy={busy} run={run} call={call} reload={load} />)}
       <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (chosen) void run("start", async () => { await call("/api/claims", { action: "start", slug: chosen.slug }); logEvent("listing.claimed.v1"); setName(""); await load(); return `Next: prove you control ${chosen.name}'s website.`; }); }}>
         <div className="min-w-60 flex-1"><Field label={rows?.length ? "Claim another product" : "Which product do you make?"} htmlFor="pick" hint={name.trim().length > 2 && !chosen ? "Pick a name from the list." : undefined}><TextInput id="pick" list="tools" value={name} autoComplete="off" onChange={(e) => setName(e.target.value)} placeholder="Start typing its name" /></Field><datalist id="tools">{tools.map((t) => <option key={t.slug} value={t.name} />)}</datalist></div>

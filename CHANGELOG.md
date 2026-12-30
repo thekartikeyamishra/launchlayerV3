@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.19.0 (30 December 2026)
+
+### Added
+- **A film for makers**, “You built it. One visitor. It was you.” 53 seconds, 16:9 and 9:16. On the home page people choose “I made something” or “I need a tool”. When a film ends, it offers one next step.
+- `/watch/makers`, with captions, the full words and video data for search engines.
+- “What jobs does it do?” on the submit form, and “It uses AI”, so a website or app without AI can be listed honestly.
+- What you sent, and where it stands, on Manage your listing. One tap to claim it once it is live.
+- Three help answers for makers.
+
+### Fixed
+- **Products people sent in were never linked to a job**, so they did not appear in any guide.
+- **Approving a product could replace another listing with the same name.** Now it gets its own address, and the same website cannot be listed twice.
+- **Makers were never told the result.** Now they get a notification, with a reason when it is sent back.
+- **The submit form was hidden until people signed in.** Now they fill it in first and join last. What they typed is kept.
+- Two different apps in the same app store counted as one product, so the second was hidden.
+- A sign-in pass that had expired is renewed once, instead of showing an error.
+
+### You must do
+Deploy the database rules **after** the site is live: `npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID`.
+
+## 0.18.0 (30 December 2026)
+
+### Fixed: found by going through everything
+- **Votes, saves and counts could be faked** by any signed-in account. One person is now one vote.
+- **Anyone could write to the `events` collection without signing in**, at your cost. Closed.
+- **Searching for “constructor” crashed the page.** So did a few other words.
+- **Search put the right job first only 64% of the time** on 153 real ways of asking. Now 99%. On 40 it was never prepared for: 80% first, 90% in the first three.
+- **The daily payment check could skip the oldest orders for ever** once more than 60 were waiting. The longest-waiting now go first.
+- **A failed article stopped the payment check.** Each daily job now stands alone.
+- **Every API or assistant article search read all articles from the database.** Now one read a minute, shared.
+- **An outage** could hang pages for up to a minute, remove member listings from the site, or tell people their session had expired. Now pages use the last good copy and everything else answers at once.
+- **People who had just confirmed their email** could be refused for up to an hour.
+- **You could not take down your own request.** Now you can. Deleting an account removes your name from requests.
+- Digest: the end of a long list would never have received an email.
+- About page and policy described memberships and sponsored spaces as future plans. Your X address was the old one.
+
+### Added
+- The day-after question: did it do the job? Results by job on listings and guides.
+- Daily check of official sites, dated history, and `/changes`.
+- Result badges for makers, and one new assistant tool.
+- Daily limits per account, an emergency stop for all public writing, and a “Needs a look” box in Operations.
+- Monthly AI budget, a price per model size, and no second charge for the same request within ten minutes.
+- 15 more help answers.
+- Tests for cheating, floods, races, outages, search quality and cost per person.
+
+### You must do
+Deploy the new database rules **after** the site: `npx firebase-tools deploy --only firestore:rules`.
+
+## 0.17.0 (30 December 2026)
+
+### Added
+- **Launch film** on the home page and at `/watch`, with captions and the full words. No video data loads until someone presses play.
+- Video details for search engines in the page and the sitemap.
+- Two events: film played, film finished.
+
+See `docs/LAUNCH_FILM.md`.
+
+## 0.16.0 (30 December 2026), built on your `main` at 45eecc3
+
+### Repaired
+- `main` had 17 type errors and did not build. Stacks, Circles, the weekly digest, stack reports and the ChatGPT packaging work again, now through the server.
+- `pnpm-lock.yaml` and `public/llms.txt` had come back. Both break the deploy.
+- Stack titles were written into structured data unescaped, the same hole fixed in 0.14.
+- 5 package warnings that appeared this week. `npm audit`: 0.
+
+### Added
+- **Lumi redrawn:** 20 animated moods, a sound for each, and one drawing used for every icon: web, iPhone, iPad, Android (with themed icons), Windows, stores.
+- **Splash** for the installed app, with sound where the phone allows it.
+- **One-tap answers** and a **20-second tour** on the home page.
+- **Stack check-up**, shared stacks with a picture, and an open file format.
+- **Plus:** one payment for a year. Renewal calendar, 50 tools, sync, spreadsheet, no ads.
+- **Lumi's town:** a small 3D world with a character you can dress.
+- **Saving without an account.** Saved tools move to the account at sign-up.
+- **“Did it do the job for you?”** on every tool, also in the API.
+- Two new MCP tools: `check_ai_stack`, `search_community_stacks`.
+- Offline reading of pages already opened.
+
+### Changed
+- Sign-up comes first, with Google at the top. A failed verification email no longer looks like a failed sign-up.
+- Pricing answers the six common doubts, and puts people before makers.
+- Header: Check-up and Real uses replace Articles and For builders, which are in the footer.
+
 ## 0.15.0 (29 December 2026)
 
 ### Added

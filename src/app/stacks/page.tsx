@@ -3,6 +3,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { jsonLd } from "@/lib/json-ld";
 import StackCard from "@/components/StackCard";
 import { fetchApprovedStacks } from "@/lib/stacks-server";
 import { getAllTools } from "@/lib/directory";
@@ -29,7 +30,7 @@ export default async function StacksPage() {
 
   return (
     <div className="space-y-8">
-      {stacks.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />}
+      {stacks.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ld) }} />}
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
           <h1 className="font-display text-3xl font-bold tracking-tight">AI stacks from real people</h1>

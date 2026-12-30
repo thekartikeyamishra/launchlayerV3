@@ -53,7 +53,7 @@ export interface DemandClaim {
 
 export interface Report {
   id: string;
-  targetType: "demandPost" | "comment" | "claim" | "tool";
+  targetType: "demandPost" | "comment" | "claim" | "tool" | "stack";
   targetPath: string;
   targetLabel: string;
   reason: string;
@@ -72,7 +72,7 @@ export interface CategoryStat {
 
 export interface AppNotification {
   id: string;
-  type: "claim" | "comment";
+  type: "claim" | "comment" | "listing";
   postId: string;
   postTitle: string;
   actorName: string;
@@ -100,6 +100,8 @@ export interface SavedTool {
 }
 
 export interface ToolSubmission {
+  tasks: string[];
+  usesAi: boolean;
   id: string;
   submitterId: string;
   submitterName: string;

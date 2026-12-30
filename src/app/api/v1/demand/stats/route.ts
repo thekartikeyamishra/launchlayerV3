@@ -7,7 +7,7 @@ import { computeCategoryStats } from "@/lib/demand-stats";
 export const revalidate = 900;
 
 export async function GET() {
-  const posts = await fetchActivePosts(1000, 900);
+  const posts = await fetchActivePosts(500);
   return Response.json(
     { stats: computeCategoryStats(posts), sampled: posts.length },
     { headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600" } },

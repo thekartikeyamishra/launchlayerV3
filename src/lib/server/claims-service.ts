@@ -7,9 +7,9 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { cleanText } from "@/lib/content/text";
-import { getAllTools, hostOf } from "@/lib/directory";
+import { getAllTools, hostOf, SHARED_HOSTS } from "@/lib/directory";
 import type { Tool } from "@/lib/directory-types";
-import { UserError, type Actor } from "./api";
+import { UnverifiedError, UserError, type Actor } from "./api";
 import { audit } from "./audit";
 import { safeFetch, type Fetched } from "./safe-fetch";
 import type { Store } from "./store";
@@ -35,8 +35,6 @@ export interface Claim {
 const C = "listingClaims";
 export const MAX_CLAIMS = 10;
 export const META_NAME = "launchlayer-verification";
-/** Anyone can publish pages on these hosts, so controlling one page there is not proof of ownership. */
-const SHARED_HOSTS = /(^|\.)(github\.com|huggingface\.co|chromewebstore\.google\.com|play\.google\.com|apps\.apple\.com|notion\.site|medium\.com|producthunt\.com|sites\.google\.com|facebook\.com|x\.com)$/;
 
 async function tool(slug: string): Promise<Tool> {
   const t = (await getAllTools()).find((x) => x.slug === slug);
@@ -52,7 +50,7 @@ const mine = async (store: Store, actor: Actor, id: string) => {
 export const listMine = (store: Store, actor: Actor) => store.list<Claim>(C, { where: ["uid", actor.uid], orderBy: "createdAt" });
 
 export async function startClaim(store: Store, actor: Actor, slug: string): Promise<Claim> {
-  if (!actor.emailVerified) throw new UserError("Verify your email address first (Account page).", 403);
+  if (!actor.emailVerified) throw new UnverifiedError();
   if (await store.get("suspensions", actor.uid)) throw new UserError("Your account is suspended from contributing.", 403);
   const t = await tool(slug);
   const host = hostOf(t.url);

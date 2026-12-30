@@ -7,10 +7,17 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { isToolSaved, toggleToolSave } from "@/lib/db";
+import { say } from "@/lib/community-client";
+import { isToolSaved, setToolSaved } from "@/lib/db";
 import { logEvent } from "@/lib/analytics";
 import { count as countVisit } from "@/lib/beacon";
+import { rememberOpened } from "@/lib/check-back";
+import { readDeviceSaves, toggleDeviceSave } from "@/lib/device-saves";
 import { markMission } from "@/lib/missions";
+import { sfx } from "@/lib/sfx";
+
+/** The job someone came for, when they arrived from a task guide. */
+const fromTask = (): string => { try { return /^\/tasks\/([a-z0-9-]{1,60})$/.exec(new URL(document.referrer).pathname)?.[1] ?? ""; } catch { return ""; } };
 
 export default function ToolActions({ slug, name, url, saves }: { slug: string; name: string; url: string; saves: number }) {
   const { user } = useAuth();
@@ -21,28 +28,35 @@ export default function ToolActions({ slug, name, url, saves }: { slug: string; 
 
   useEffect(() => {
     if (!user) {
-      setSaved(false);
+      setSaved(readDeviceSaves().some((x) => x.slug === slug));
       return;
     }
     void isToolSaved(user.uid, slug).then(setSaved).catch(() => undefined);
   }, [user, slug]);
 
   const toggle = async () => {
-    if (!user) return;
+    if (!user) {
+      const on = toggleDeviceSave({ slug, name });
+      if (on === null) { setError("This browser cannot save on the device. Sign in to save."); return; }
+      setSaved(on);
+      if (on) { sfx("save"); logEvent("tool.saved_on_device.v1", { slug }); }
+      return;
+    }
     setBusy(true);
     setError("");
     const next = !saved;
     setSaved(next); // optimistic
     setCount((c) => (c === null ? c : Math.max(0, c + (next ? 1 : -1))));
     try {
-      const result = await toggleToolSave(user.uid, { slug, name });
+      const { on: result, count: total } = await setToolSaved(slug, next);
       setSaved(result);
+      setCount(total);
       logEvent(result ? "tool.saved.v1" : "tool.unsaved.v1", { slug });
-      if (result) markMission("browsed");
-    } catch {
+      if (result) { sfx("save"); markMission("browsed"); }
+    } catch (e) {
       setSaved(!next);
       setCount((c) => (c === null ? c : Math.max(0, c + (next ? -1 : 1))));
-      setError("Couldn't update your library. Try again.");
+      setError(say(e, "Couldn't update your library. Try again."));
     } finally {
       setBusy(false);
     }
@@ -54,14 +68,13 @@ export default function ToolActions({ slug, name, url, saves }: { slug: string; 
         href={url}
         target="_blank"
         rel="noopener"
-        onClick={() => { countVisit(slug, "click"); logEvent("tool.visited.v1", { slug }); }}
+        onClick={() => { countVisit(slug, "click"); rememberOpened(slug, name, fromTask()); logEvent("tool.visited.v1", { slug }); }}
         className="press inline-flex items-center gap-2 rounded-xl bg-[var(--trust)] px-5 py-3 text-sm font-semibold text-white hover:bg-[var(--trust-strong)]"
       >
         Visit {name}
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M7 17 17 7M9 7h8v8" /></svg>
       </a>
-      {user ? (
-        <button
+      <button
           onClick={() => void toggle()}
           disabled={busy}
           aria-pressed={saved}
@@ -73,15 +86,7 @@ export default function ToolActions({ slug, name, url, saves }: { slug: string; 
           {saved ? "Saved" : "Save"}
           {count !== null && count > 0 && <span className="tabular-nums text-[var(--muted)]">· {count}</span>}
         </button>
-      ) : (
-        <Link
-          href={`/sign-in?next=/tools/${slug}`}
-          className="press inline-flex items-center gap-2 rounded-xl border border-[var(--line)] bg-white px-4 py-3 text-sm font-semibold text-[var(--ink)] hover:border-[var(--trust)]"
-        >
-          Save to my library
-          {count !== null && count > 0 && <span className="tabular-nums text-[var(--muted)]">· {count}</span>}
-        </Link>
-      )}
+      {!user && saved && <p className="w-full text-sm text-[var(--muted)]">Saved on this device. <Link href="/sign-in?mode=signup&next=/saved" prefetch={false} className="font-semibold text-[var(--trust-strong)] underline underline-offset-2">Join free</Link> to keep it everywhere and add notes.</p>}
       {error && <p role="alert" className="w-full text-xs text-red-700">{error}</p>}
     </div>
   );

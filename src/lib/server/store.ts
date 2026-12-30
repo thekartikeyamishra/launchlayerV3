@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Firestore, Query } from "firebase-admin/firestore";
 import { adminApp, hasServiceAccount } from "./firebase-admin";
+import { guarded } from "./guard";
 
 export type Doc = Record<string, unknown>;
 
@@ -31,6 +32,11 @@ export interface Store {
   count(col: string, field?: string, min?: string | number): Promise<number>;
   /** Atomic read-modify-write of one document. Return null from `fn` to leave it unchanged. */
   tx<T extends object>(col: string, id: string, fn: (current: T | null) => T | null): Promise<T | null>;
+  /**
+   * Atomic change of several documents: all of them, or none. Return one entry per document:
+   * an object to save, null to delete, undefined to leave alone. Throwing changes nothing.
+   */
+  txMany(refs: Array<[col: string, id: string]>, fn: (docs: Array<Doc | null>) => Array<Doc | null | undefined>): Promise<void>;
 }
 
 export const MAX_LIST = 1000;
@@ -84,6 +90,13 @@ export class MemoryStore implements Store {
       return next;
     });
   }
+  txMany(refs: Array<[string, string]>, fn: (docs: Array<Doc | null>) => Array<Doc | null | undefined>) {
+    return this.run(() => {
+      const next = fn(refs.map(([c, id]) => { const d = this.col(c)[id]; return d ? this.copy<Doc>(d) : null; }));
+      refs.forEach(([c, id], i) => { const n = next[i]; if (n === null) delete this.col(c)[id]; else if (n) this.col(c)[id] = this.copy(n); });
+      this.save();
+    });
+  }
 }
 
 /** Development only: keeps data in .localdata/db.json so the studio works without Firebase. */
@@ -99,10 +112,13 @@ class FileStore extends MemoryStore {
   }
 }
 
+const READ_MS = 8_000;
+const WRITE_MS = 15_000;
+
 export class FirestoreStore implements Store {
   constructor(private db: Firestore) {}
   async get<T>(col: string, id: string) {
-    const s = await this.db.collection(col).doc(id).get();
+    const s = await guarded(READ_MS, () => this.db.collection(col).doc(id).get());
     return s.exists ? (s.data() as T) : null;
   }
   set<T extends object>(col: string, id: string, doc: T) { return this.setMany(col, [{ id, doc }]); }
@@ -110,14 +126,14 @@ export class FirestoreStore implements Store {
     for (let i = 0; i < docs.length; i += 400) {
       const batch = this.db.batch();
       for (const { id, doc } of docs.slice(i, i + 400)) batch.set(this.db.collection(col).doc(id), doc);
-      await batch.commit();
+      await guarded(WRITE_MS, () => batch.commit());
     }
   }
   async delete(col: string, ids: string[]) {
     for (let i = 0; i < ids.length; i += 400) {
       const batch = this.db.batch();
       for (const id of ids.slice(i, i + 400)) batch.delete(this.db.collection(col).doc(id));
-      await batch.commit();
+      await guarded(WRITE_MS, () => batch.commit());
     }
   }
   async list<T>(col: string, o: ListOptions = {}) {
@@ -127,21 +143,28 @@ export class FirestoreStore implements Store {
       if (o.orderBy) q = q.orderBy(o.orderBy, o.dir ?? "desc");
       q = q.limit(o.limit ?? MAX_LIST);
     }
-    return finish((await q.get()).docs.map((d) => (o.withId ? { ...d.data(), _id: d.id } : d.data()) as T), o);
+    return finish((await guarded(READ_MS, () => q.get())).docs.map((d) => (o.withId ? { ...d.data(), _id: d.id } : d.data()) as T), o);
   }
   async count(col: string, field?: string, min?: string | number) {
     let q: Query = this.db.collection(col);
     if (field && min !== undefined) q = q.where(field, ">=", min);
-    return (await q.count().get()).data().count;
+    return (await guarded(READ_MS, () => q.count().get())).data().count;
   }
   tx<T extends object>(col: string, id: string, fn: (c: T | null) => T | null) {
     const ref = this.db.collection(col).doc(id);
-    return this.db.runTransaction(async (t) => {
+    return guarded(WRITE_MS, () => this.db.runTransaction(async (t) => {
       const s = await t.get(ref);
       const next = fn(s.exists ? (s.data() as T) : null);
       if (next) t.set(ref, next);
       return next;
-    });
+    }));
+  }
+  async txMany(refs: Array<[string, string]>, fn: (docs: Array<Doc | null>) => Array<Doc | null | undefined>) {
+    const at = refs.map(([c, id]) => this.db.collection(c).doc(id));
+    await guarded(WRITE_MS, () => this.db.runTransaction(async (t) => {
+      const next = fn((await t.getAll(...at)).map((s) => (s.exists ? (s.data() as Doc) : null)));
+      at.forEach((ref, i) => { const n = next[i]; if (n === null) t.delete(ref); else if (n) t.set(ref, n); });
+    }));
   }
 }
 

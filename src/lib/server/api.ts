@@ -6,7 +6,9 @@ import "server-only";
 import { z } from "zod";
 import { asRole, can, type Permission, type StaffRole } from "@/lib/roles";
 import { clientIp, rateLimited } from "@/lib/public-api";
+import { createHash } from "node:crypto";
 import { adminApp } from "./firebase-admin";
+import { isDbDown } from "./guard";
 import { getStore, isLocalStudio, NotConfiguredError, type Store } from "./store";
 
 export interface Actor { uid: string; name: string; email: string; emailVerified: boolean; role: StaffRole | null; /** When the person last typed a password or used Google, in ms. */ signedInAt: number }
@@ -16,26 +18,48 @@ export class UserError extends Error {
   constructor(message: string, readonly status = 400, readonly details?: unknown) { super(message); }
 }
 
+/** The email address is not confirmed, as far as this pass knows. */
+export class UnverifiedError extends UserError { constructor() { super("Confirm your email address first. You can send the email again from your Account page.", 403); } }
+
 const NO_STORE = { "Cache-Control": "no-store" };
 export const json = (data: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(data, { status, headers: { ...NO_STORE, ...headers } });
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
-async function authenticate(req: Request, store: Store): Promise<Actor> {
+/** One page makes several calls. Checking the same token once a minute saves a Google call and a database read each time. */
+const known = new Map<string, { until: number; actor: Actor }>();
+const KNOWN_MS = 60_000;
+
+async function authenticate(req: Request, store: Store, fresh: boolean): Promise<Actor> {
   const token = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "")?.[1];
   if (!token) throw new UserError("Sign in to continue.", 401);
   if (isLocalStudio() && token === "local-studio" && LOCAL_HOST.test(req.headers.get("host") ?? "")) {
     return { uid: "local", name: "Local editor", email: "local@localhost", emailVerified: true, role: "superadmin", signedInAt: Date.now() };
   }
+  const key = createHash("sha256").update(token).digest("hex");
+  const hit = known.get(key);
+  if (!fresh && hit && hit.until > Date.now()) return hit.actor;
   try {
     const { getAuth } = await import("firebase-admin/auth");
     // checkRevoked: a disabled or signed-out-everywhere account loses access immediately.
     const t = await getAuth(await adminApp()).verifyIdToken(token, true);
     const staff = await store.get<{ role?: string; username?: string }>("admins", t.uid);
-    return { uid: t.uid, name: staff?.username || (t.name as string | undefined) || "Member", email: t.email ?? "", emailVerified: t.email_verified === true, role: asRole(staff?.role), signedInAt: Number(t.auth_time ?? 0) * 1000 };
-  } catch {
+    const actor: Actor = { uid: t.uid, name: staff?.username || (t.name as string | undefined) || "Member", email: t.email ?? "", emailVerified: t.email_verified === true, role: asRole(staff?.role), signedInAt: Number(t.auth_time ?? 0) * 1000 };
+    if (known.size > 2000) known.delete(known.keys().next().value!);
+    known.set(key, { actor, until: Math.min(Date.now() + KNOWN_MS, t.exp * 1000) });
+    return actor;
+  } catch (e) {
+    known.delete(key);
+    // An outage on our side must not read as "you were signed out".
+    if (isDbDown(e)) throw e;
     throw new UserError("Your session has expired. Sign in again.", 401);
   }
+}
+
+/** For staff actions on a member route: read the role now, so removing someone takes effect at once. */
+export async function requireStaff(store: Store, a: Actor, need: Permission): Promise<void> {
+  const role = a.uid === "local" && isLocalStudio() ? a.role : asRole((await store.get<{ role?: string }>("admins", a.uid))?.role);
+  if (!can(role, need)) throw new UserError("Your role cannot do this.", 403);
 }
 
 /** Money and team changes need a recent sign-in, so a stolen or forgotten session cannot make them. */
@@ -65,7 +89,7 @@ export function route<P = Record<string, never>>(need: Permission | "member", fn
     try {
       if (rateLimited(`private:${clientIp(req)}`, 120)) throw new UserError("Too many requests. Wait a minute and try again.", 429);
       const store = await getStore();
-      const actor = await authenticate(req, store);
+      const actor = await authenticate(req, store, need !== "member");
       if (need !== "member" && !can(actor.role, need)) throw new UserError("Your role does not allow this.", 403);
       const out = await fn({ req, store, actor, params: await ctx.params });
       return out instanceof Response ? out : json(out ?? { ok: true });
@@ -76,8 +100,12 @@ export function route<P = Record<string, never>>(need: Permission | "member", fn
 }
 
 export function errorResponse(e: unknown): Response {
-  if (e instanceof UserError) return json({ error: e.message, details: e.details }, e.status);
+  if (e instanceof UserError) return json({ error: e.message, details: e.details }, e.status, e instanceof UnverifiedError ? { "X-Refresh": "1" } : {});
   if (e instanceof NotConfiguredError) return json({ error: "Studio is not connected yet. Set FIREBASE_SERVICE_ACCOUNT on the server (see docs/DEPLOYMENT.md).", code: "not_configured" }, 503);
+  if (isDbDown(e)) {
+    console.error(JSON.stringify({ level: "error", message: (e as Error).message }));
+    return json({ error: "Our database is not answering right now. Wait a minute and try again.", code: "database_down" }, 503, { "Retry-After": "30" });
+  }
   const id = crypto.randomUUID().slice(0, 8);
   // Message only: request bodies and tokens never go to the logs.
   const message = (e instanceof Error ? e.message : String(e)).slice(0, 300);

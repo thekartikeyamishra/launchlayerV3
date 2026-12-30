@@ -7,7 +7,7 @@ import { checkLink } from "@/lib/server/link-check";
 import { countListing, listingSeries, ping, retention, type Cohort, type DayMetrics } from "@/lib/server/activity";
 import { openTicket, rateTicket, staffReply, supportStats, userReply, myTickets } from "@/lib/server/support";
 import { closeReport, findPeople, listingAdmin, listingSchema, overview, personDetail, saveListing, setListingHidden, setRole, setSuspension, listTeam } from "@/lib/server/ops";
-import { readFlags, requireFlag } from "@/lib/server/flags";
+import { flagsChanged, readFlags, requireFlag } from "@/lib/server/flags";
 import { requireRecentSignIn, type Actor } from "@/lib/server/api";
 import { MemoryStore } from "@/lib/server/store";
 import { mergeTools } from "@/lib/directory";
@@ -136,7 +136,7 @@ describe("listings and moderation", () => {
     await closeReport(store, who("moderator"), "r1", true);
     expect(await store.get("demandPosts", "p1")).toMatchObject({ status: "removed" });
     await expect(closeReport(store, who("moderator"), "r1", true)).rejects.toThrow(/already handled/);
-    await expect(closeReport(store, who("moderator"), "r2", true)).rejects.toThrow(/Only demand posts/);
+    await expect(closeReport(store, who("moderator"), "r2", true)).rejects.toThrow(/Only posts and stacks/);
   });
 });
 
@@ -160,6 +160,7 @@ describe("people and overview", () => {
   it("switches features off", async () => {
     expect((await readFlags(store)).payments).toBe(true);
     await store.set("appSettings", "flags", { payments: false });
+    flagsChanged(store);
     await expect(requireFlag(store, "payments")).rejects.toThrow(/paused/);
   });
 });

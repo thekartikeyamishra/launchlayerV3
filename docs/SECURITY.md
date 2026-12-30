@@ -20,12 +20,15 @@
 | Staff doing more than their role | Permission checked for each action. Refunds and roles need a sign-in from the last 12 hours | Role tests |
 | Scam links in posts | Warning page that never forwards by itself, reports, and appeals | Unit and browser tests |
 | Dev login in production | Needs `next dev`, a flag and localhost | Tested on a production build |
+| Faked votes, saves, reviews | Written by the server only. The vote and its count change together, with a daily limit per account | 100 people at once, 50 presses by one person |
+| Flooding the database to run up the bill | Daily limits per account, daily caps per server, emergency stop in Operations → Developer | Flood tests |
+| Slow or dead database | Time limits, a 20-second rest after 3 failures, last good copy | Whole site run with an unreachable database |
 | Secrets in the browser | Server-only imports and variables | Client bundle searched |
 
 ## Remaining risks
-1. **Vote counts can be inflated.** In the existing `firestore.rules`, any signed-in user can move a post's counters by one repeatedly without a matching vote document. Fix before you rely on votes for money or rankings.
-2. `events` accepts writes from signed-out visitors, so it can be spammed. Add Firebase App Check.
-3. Rate limits are per server instance. Add Vercel Firewall rules for `/api/questions`.
+1. **Until you deploy the new `firestore.rules`, votes can still be faked and `events` still accepts anyone's writes.** The rules have not been run in Google's emulator.
+2. One person with several confirmed email addresses can still vote several times. Daily limits slow this down. Add Firebase App Check if you see it.
+3. Rate limits are per server instance; daily limits per account are not. Add Vercel Firewall rules for `/api/questions` and `/api/e`.
 4. No Content-Security-Policy yet. AdSense and Analytics need a tested allowlist.
 5. Staff multi-factor sign-in is not enforced in code. Use Google accounts with 2-step verification.
 6. A dispute shows in Operations but is answered in the provider's dashboard.

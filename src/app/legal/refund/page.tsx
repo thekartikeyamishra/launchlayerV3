@@ -30,6 +30,7 @@ export default function RefundPage() {
       </ul>
       <h2>Refunds</h2>
       <ul>
+        <li><strong>Plus:</strong> a full refund within 7 days of paying, with no reason needed. Plus is paid once and does not renew, so there is nothing to cancel.</li>
         <li>A service that has not started is refunded in full on request.</li>
         <li>If we fail to deliver a paid service as described, we refund the undelivered portion.</li>
         <li>Duplicate or erroneous charges are refunded in full.</li>

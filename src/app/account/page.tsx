@@ -9,12 +9,17 @@ import { useRouter } from "next/navigation";
 import { deleteUser, sendEmailVerification } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
 import { useAuth } from "@/context/AuthContext";
-import { deleteMyPersonalData, getSuspension, type Suspension, fetchMyPosts, fetchMyReviews, fetchSavedTools, requestVerifiedCreator } from "@/lib/db";
+import { deleteMyPersonalData, getSuspension, type Suspension, fetchMyPosts, fetchMyReviews, fetchSavedTools, requestVerifiedCreator, withdrawPost } from "@/lib/db";
+import { say } from "@/lib/community-client";
 import type { DemandPost } from "@/lib/types";
 import { logEvent } from "@/lib/analytics";
 import DemandCard from "@/components/DemandCard";
+import DigestSettings from "@/components/DigestSettings";
+import { TASKS } from "@/lib/tasks-data";
 import ContributionCard from "@/components/ContributionCard";
 import { Button, ErrorNote, Pill, Skeleton, VerifiedBadge } from "@/components/ui";
+
+const DIGEST_TASKS = TASKS.map(({ slug, title }) => ({ slug, title }));
 
 export default function AccountPage() {
   const { user, profile, loading, refreshProfile } = useAuth();
@@ -58,13 +63,16 @@ export default function AccountPage() {
   };
 
   const exportData = async () => {
-    const [savedTools, reviews, productClaims, billing, support, activity] = await Promise.all([
+    const [savedTools, reviews, productClaims, billing, support, activity, aiStack, circle, digest] = await Promise.all([
       fetchSavedTools(user.uid).catch(() => []),
       fetchMyReviews(user.uid).catch(() => []),
       api("/api/claims").then((r) => r.claims ?? []).catch(() => "Could not be loaded. Try again."),
       api("/api/billing").then((r) => ({ orders: r.orders ?? [], payments: r.payments ?? [], sponsorships: r.sponsorships ?? [] })).catch(() => "Could not be loaded. Try again."),
       api("/api/support").then((r) => r.tickets ?? []).catch(() => "Could not be loaded. Try again."),
       api("/api/me").catch(() => "Could not be loaded. Try again."),
+      api("/api/ai-stack").then((r) => r.stack).catch(() => "Could not be loaded. Try again."),
+      api("/api/community?what=circle").then((r) => r.circle).catch(() => "Could not be loaded. Try again."),
+      api("/api/community?what=digest").then((r) => r.digest).catch(() => "Could not be loaded. Try again."),
     ]);
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -77,6 +85,9 @@ export default function AccountPage() {
       billing,
       supportRequests: support,
       contribution: activity,
+      aiStack,
+      circle,
+      weeklyDigest: digest,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -104,7 +115,7 @@ export default function AccountPage() {
 
   const removeAccount = async () => {
     const confirmed = window.confirm(
-      "Delete your LaunchLayer account? Any paid plan is cancelled first. Your profile, saved tools, notes, reviews and support requests are removed permanently. Payment records are kept as the law requires. Your demand posts remain on the board under your display name unless you delete them first or request removal.",
+      "Delete your LaunchLayer account? Any paid plan is cancelled first. Your profile, saved tools, notes, reviews and support requests are removed permanently. Payment records are kept as the law requires. Your requests on the demand board stay, without your name, unless you remove them first. Comments you wrote keep the name shown on them: ask us from the Contact page to remove those.",
     );
     if (!confirmed) return;
     // Firebase refuses to delete an account without a fresh sign-in. Check before removing anything,
@@ -199,6 +210,8 @@ export default function AccountPage() {
 
       <ContributionCard />
 
+      <DigestSettings tasks={DIGEST_TASKS} />
+
       <section aria-labelledby="myposts-heading">
         <h2 id="myposts-heading" className="font-display text-lg font-bold">My demand posts</h2>
         {myPosts === null ? (
@@ -210,7 +223,7 @@ export default function AccountPage() {
           </p>
         ) : (
           <div className="mt-3 space-y-3">
-            {myPosts.map((p) => (<DemandCard key={p.id} post={p} />))}
+            {myPosts.map((p) => (<div key={p.id}><DemandCard post={p} />{p.status === "active" ? <button type="button" onClick={async () => { if (!window.confirm(`Take “${p.title}” off the board?`)) return; try { await withdrawPost(p.id); setMyPosts((l) => (l ?? []).map((x) => (x.id === p.id ? { ...x, status: "removed" } : x))); } catch (e) { setError(say(e, "That did not work. Try again.")); } }} className="mt-1 min-h-10 text-sm text-[var(--muted)] underline underline-offset-2 hover:text-[var(--ink)]">Take off the board</button> : <p className="mt-1 text-sm text-[var(--muted)]">Not on the board</p>}</div>))}
           </div>
         )}
       </section>

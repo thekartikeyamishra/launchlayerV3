@@ -14,7 +14,7 @@ async function unsubscribe(req: Request): Promise<boolean> {
   const token = p.get("t") ?? "";
   try {
     if (!adminConfigured() || !verifyUnsubscribeToken(uid, token)) return false;
-    await adminDb().collection("digestSubscribers").doc(uid).set({ active: false }, { merge: true });
+    await (await adminDb()).collection("digestSubscribers").doc(uid).set({ active: false }, { merge: true });
     return true;
   } catch {
     return false;

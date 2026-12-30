@@ -8,6 +8,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ToolCard from "@/components/ToolCard";
 import AdSlot from "@/components/AdSlot";
+import { answers, ENOUGH, fetchOutcomes } from "@/lib/stacks-server";
 import { getAllTools, getTask, TASKS, toolsForTask } from "@/lib/directory";
 import { PRICING_LABELS } from "@/lib/directory-types";
 import { fitTitle, OG_IMAGE, SITE_URL } from "@/lib/site";
@@ -43,7 +44,10 @@ export default async function TaskPage({ params }: Props) {
   const { slug } = await params;
   const task = getTask(slug);
   if (!task) notFound();
-  const tools = toolsForTask(await getAllTools(), task.slug);
+  const [all, outcomes] = await Promise.all([getAllTools(), fetchOutcomes()]);
+  const tools = toolsForTask(all, task.slug);
+  const worked = (slug: string) => { const t = outcomes.get(slug)?.byTask[task.slug]; return t && answers(t) >= ENOUGH ? `${Math.round((t.yes / answers(t)) * 100)}% of ${answers(t)}` : null; };
+  const anyWorked = tools.some((t) => worked(t.slug));
   const free = tools.filter((t) => t.pricing === "free" || t.pricing === "freemium");
   const related = task.related.map(getTask).filter((t) => t !== null);
 
@@ -105,7 +109,7 @@ export default async function TaskPage({ params }: Props) {
           <h2 id="quick" className="font-display px-5 pt-5 text-lg font-bold">At a glance</h2>
           <table className="mt-3 w-full min-w-[560px] text-left text-sm">
             <thead className="border-y border-[var(--line)] bg-[var(--bg)] text-xs uppercase tracking-wide text-[var(--muted)]">
-              <tr><th scope="col" className="px-5 py-2.5">Tool</th><th scope="col" className="px-3 py-2.5">Best for</th><th scope="col" className="px-3 py-2.5">Pricing</th><th scope="col" className="px-3 py-2.5">API</th></tr>
+              <tr><th scope="col" className="px-5 py-2.5">Tool</th><th scope="col" className="px-3 py-2.5">Best for</th><th scope="col" className="px-3 py-2.5">Pricing</th><th scope="col" className="px-3 py-2.5">API</th>{anyWorked && <th scope="col" className="px-3 py-2.5">Worked for</th>}</tr>
             </thead>
             <tbody className="divide-y divide-[var(--line)]">
               {tools.map((t) => (
@@ -114,6 +118,7 @@ export default async function TaskPage({ params }: Props) {
                   <td className="px-3 py-2.5 text-[var(--muted)]">{t.bestFor}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{PRICING_LABELS[t.pricing]}</td>
                   <td className="px-3 py-2.5">{t.api ? "Yes" : "—"}</td>
+                  {anyWorked && <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{worked(t.slug) ?? "Not enough answers"}</td>}
                 </tr>
               ))}
             </tbody>

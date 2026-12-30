@@ -4,7 +4,7 @@ import { z } from "zod";
 import { SKUS, type Sku } from "@/lib/billing/plans";
 import { looksPersonal, looksSpam } from "@/lib/content/text";
 import { json, readJson, route, UserError } from "@/lib/server/api";
-import { cancelSubscription, closeAccountBilling, confirmOrder, entitlement, listSponsorships, ordersOf, paymentsOf, requestSponsor, startCheckout } from "@/lib/server/billing/service";
+import { cancelSubscription, closeAccountBilling, confirmOrder, entitlement, plus, listSponsorships, ordersOf, paymentsOf, requestSponsor, startCheckout } from "@/lib/server/billing/service";
 import { providers } from "@/lib/server/billing/providers";
 import { readFlags, requireFlag } from "@/lib/server/flags";
 
@@ -12,10 +12,10 @@ export const maxDuration = 60;
 const id = z.string().regex(/^ord_[a-f0-9]{20}$/, "Unknown order.");
 
 export const GET = route("member", async ({ store, actor }) => {
-  const [plan, orders, payments, sponsorships, flags] = await Promise.all([entitlement(store, actor.uid), ordersOf(store, actor.uid), paymentsOf(store, actor.uid), listSponsorships(store, actor.uid), readFlags(store)]);
+  const [pass, plan, orders, payments, sponsorships, flags] = await Promise.all([plus(store, actor.uid), entitlement(store, actor.uid), ordersOf(store, actor.uid), paymentsOf(store, actor.uid), listSponsorships(store, actor.uid), readFlags(store)]);
   return json({
     plan: { pro: plan.pro, until: plan.until, order: plan.order, upcoming: plan.upcoming },
-    orders, payments: payments.map(({ fee: _f, refunds, ...p }) => ({ ...p, refunds: refunds.map(({ at, amount }) => ({ at, amount })) })), sponsorships,
+    plus: pass, orders, payments: payments.map(({ fee: _f, refunds, ...p }) => ({ ...p, refunds: refunds.map(({ at, amount }) => ({ at, amount })) })), sponsorships,
     methods: flags.payments ? Object.keys(providers(store)) : [],
     seller: { name: process.env.NEXT_PUBLIC_LEGAL_ENTITY ?? "", gstin: process.env.BILLING_GSTIN ?? "", address: process.env.BILLING_ADDRESS ?? "", gstRate: process.env.BILLING_GSTIN ? Number(process.env.BILLING_GST_RATE ?? 18) : null },
   });

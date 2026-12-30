@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { can, type Permission } from "@/lib/roles";
 import { Skeleton } from "../ui";
 import { NoticeBar, Tabs, useApi } from "../studio/client";
+import AdminStacks from "../AdminStacks";
 import Developer from "./Developer";
 import Listings from "./Listings";
 import Money from "./Money";
@@ -18,7 +19,7 @@ import Tickets from "./Tickets";
 
 const SECTIONS = [
   ["overview", "Overview", "ops", Overview], ["people", "People", "people.view", People], ["listings", "Listings", "listings", Listings], ["money", "Payments", "billing.view", Money], ["costs", "Costs", "costs", Costs], ["sponsors", "Sponsors", "sponsors", Sponsors],
-  ["support", "Support", "support", Tickets], ["safety", "Safety", "moderation", Safety], ["team", "Team", "team.manage", Team], ["developer", "Developer", "dev", Developer], ["log", "Activity log", "audit", AuditLog],
+  ["support", "Support", "support", Tickets], ["stacks", "Stacks", "moderation", AdminStacks], ["safety", "Safety", "moderation", Safety], ["team", "Team", "team.manage", Team], ["developer", "Developer", "dev", Developer], ["log", "Activity log", "audit", AuditLog],
 ] as const satisfies ReadonlyArray<readonly [string, string, Permission, () => React.ReactNode]>;
 
 /** Loads one area and gives back a reload function. */

@@ -10,7 +10,7 @@ import { json, readJson, requireRecentSignIn, route, UserError, type Ctx } from 
 import { audit, type AuditEntry } from "@/lib/server/audit";
 import { planEnv, providers, type SimState } from "@/lib/server/billing/providers";
 import { decideSponsor, listSponsorships, processEvent, reconcile, refundPayment, syncOrder, type EventLog } from "@/lib/server/billing/service";
-import { FLAGS, readFlags } from "@/lib/server/flags";
+import { FLAGS, flagsChanged, readFlags } from "@/lib/server/flags";
 import { closeReport, costSchema, findPeople, listingAdmin, listingSchema, listTeam, moderationQueue, overview, personDetail, saveListing, setListingHidden, setRole, setSuspension, type CostMonth, type LinkComplaint } from "@/lib/server/ops";
 import { isLocalStudio } from "@/lib/server/store";
 import { allTickets, reply, staffReply, supportStats } from "@/lib/server/support";
@@ -81,6 +81,7 @@ const POSTS: Record<string, Handler> = {
   flag: ["flags", async ({ req, store, actor }) => {
     const b = await readJson(req, z.object({ id: z.enum(Object.keys(FLAGS) as [keyof typeof FLAGS, ...Array<keyof typeof FLAGS>]), on: z.boolean() }));
     await store.tx<Record<string, boolean>>("appSettings", "flags", (c) => ({ ...c, [b.id]: b.on }));
+    flagsChanged(store);
     await audit(store, actor, "flag.changed", b.id, b.on ? "on" : "off");
   }],
   // Pretend payments. Only exists under `next dev` with LOCAL_STUDIO=1.

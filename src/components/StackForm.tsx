@@ -7,8 +7,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { createStack } from "@/lib/db";
-import { stackSchema } from "@/lib/schemas";
+import { createStack } from "@/lib/community-client";
+import { stackSchema } from "@/lib/stack-schema";
 import { CIRCLE_CITIES } from "@/lib/stacks";
 import { logEvent } from "@/lib/analytics";
 import { useDraft } from "@/lib/useDraft";
@@ -76,8 +76,8 @@ export default function StackForm({ tools, tasks }: { tools: Array<{ slug: strin
       logEvent("stack.created.v1", { tools: parsed.data.tools.length });
       draft.clear();
       setDone(true);
-    } catch {
-      setFailure("Your stack couldn't be sent. Check your connection and try again.");
+    } catch (err) {
+      setFailure(err instanceof Error ? err.message : "Your stack couldn't be sent. Check your connection and try again.");
     } finally {
       setBusy(false);
     }

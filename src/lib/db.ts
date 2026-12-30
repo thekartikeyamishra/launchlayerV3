@@ -17,8 +17,9 @@ export const createDemandPost: typeof Core.createDemandPost = async (...a) => (a
 export const fetchDemandPosts: typeof Core.fetchDemandPosts = async (...a) => (await core()).fetchDemandPosts(...a);
 export const fetchDemandPost: typeof Core.fetchDemandPost = async (...a) => (await core()).fetchDemandPost(...a);
 export const fetchMyPosts: typeof Core.fetchMyPosts = async (...a) => (await core()).fetchMyPosts(...a);
-export const toggleVote: typeof Core.toggleVote = async (...a) => (await core()).toggleVote(...a);
-export const toggleFollow: typeof Core.toggleFollow = async (...a) => (await core()).toggleFollow(...a);
+export const setVote: typeof Core.setVote = async (...a) => (await core()).setVote(...a);
+export const setFollow: typeof Core.setFollow = async (...a) => (await core()).setFollow(...a);
+export const withdrawPost: typeof Core.withdrawPost = async (...a) => (await core()).withdrawPost(...a);
 export const hasMembership: typeof Core.hasMembership = async (...a) => (await core()).hasMembership(...a);
 export const fetchComments: typeof Core.fetchComments = async (...a) => (await core()).fetchComments(...a);
 export const addComment: typeof Core.addComment = async (...a) => (await core()).addComment(...a);
@@ -37,7 +38,7 @@ export const setVerifiedCreator: typeof Core.setVerifiedCreator = async (...a) =
 export const fetchPendingCreatorRequests: typeof Core.fetchPendingCreatorRequests = async (...a) => (await core()).fetchPendingCreatorRequests(...a);
 export const deleteOwnUserDoc: typeof Core.deleteOwnUserDoc = async (...a) => (await core()).deleteOwnUserDoc(...a);
 export const isToolSaved: typeof Core.isToolSaved = async (...a) => (await core()).isToolSaved(...a);
-export const toggleToolSave: typeof Core.toggleToolSave = async (...a) => (await core()).toggleToolSave(...a);
+export const setToolSaved: typeof Core.setToolSaved = async (...a) => (await core()).setToolSaved(...a);
 export const fetchToolSaveCount: typeof Core.fetchToolSaveCount = async (...a) => (await core()).fetchToolSaveCount(...a);
 export const fetchSavedTools: typeof Core.fetchSavedTools = async (...a) => (await core()).fetchSavedTools(...a);
 export const updateSavedToolNote: typeof Core.updateSavedToolNote = async (...a) => (await core()).updateSavedToolNote(...a);
@@ -45,8 +46,6 @@ export const fetchToolReviews: typeof Core.fetchToolReviews = async (...a) => (a
 export const upsertToolReview: typeof Core.upsertToolReview = async (...a) => (await core()).upsertToolReview(...a);
 export const submitTool: typeof Core.submitTool = async (...a) => (await core()).submitTool(...a);
 export const fetchPendingSubmissions: typeof Core.fetchPendingSubmissions = async (...a) => (await core()).fetchPendingSubmissions(...a);
-export const approveSubmission: typeof Core.approveSubmission = async (...a) => (await core()).approveSubmission(...a);
-export const rejectSubmission: typeof Core.rejectSubmission = async (...a) => (await core()).rejectSubmission(...a);
 export const fetchMyReviews: typeof Core.fetchMyReviews = async (...a) => (await core()).fetchMyReviews(...a);
 export const deleteMyPersonalData: typeof Core.deleteMyPersonalData = async (...a) => (await core()).deleteMyPersonalData(...a);
 export const fetchStaffRole: typeof Core.fetchStaffRole = async (...a) => (await core()).fetchStaffRole(...a);

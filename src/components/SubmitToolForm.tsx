@@ -5,21 +5,25 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { TASKS } from "@/lib/tasks-data";
 import { useAuth } from "@/context/AuthContext";
+import { say } from "@/lib/community-client";
 import { submitTool } from "@/lib/db";
 import { toolSubmissionSchema } from "@/lib/schemas";
 import { TOOL_CATEGORIES, PRICING_LABELS, type PricingModel } from "@/lib/directory-types";
 import { logEvent } from "@/lib/analytics";
 import { useDraft } from "@/lib/useDraft";
 import DraftNotice from "./DraftNotice";
-import { Button, EmptyState, Field, LinkButton, Select, Skeleton, TextArea, TextInput } from "./ui";
+import { Button, EmptyState, Field, LinkButton, Select, TextArea, TextInput } from "./ui";
 
-const EMPTY = { name: "", url: "https://", tagline: "", description: "", category: "", pricing: "freemium", isMaker: false, website: "" };
+const EMPTY = { name: "", url: "https://", tagline: "", description: "", category: "", pricing: "freemium", tasks: [] as string[], usesAi: true, isMaker: false, website: "" };
 type SubmitForm = typeof EMPTY;
 const submitEmpty = (v: SubmitForm) => !v.name.trim() && !v.tagline.trim() && !v.description.trim();
 
 export default function SubmitToolForm() {
-  const { user, profile, loading } = useAuth();
+  const { user, loading } = useAuth();
+  const router = useRouter();
   const [form, setForm] = useState<SubmitForm>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -27,22 +31,12 @@ export default function SubmitToolForm() {
   const [failure, setFailure] = useState("");
   const draft = useDraft<SubmitForm>("submit-tool", form, (v) => setForm({ ...EMPTY, ...v, website: "" }), submitEmpty);
 
-  if (loading) return <Skeleton className="h-96" />;
-  if (!user) {
-    return (
-      <EmptyState
-        title="Sign in to submit — it's free"
-        body="A free account lets us contact you if we need details, and stops spam submissions."
-        action={<LinkButton href="/sign-in?next=/submit">Sign in or create account</LinkButton>}
-      />
-    );
-  }
   if (done) {
     return (
       <EmptyState
-        title="Thanks — your submission is in the review queue"
-        body="A person reviews every submission against our editorial policy. Approved tools go live with your details; we may edit for clarity."
-        action={<LinkButton href="/tools" variant="secondary">Back to the directory</LinkButton>}
+        title="Got it. A person will read this."
+        body="You will get a notification on this site when it is live, or a sentence saying what to fix. We may edit your words for clarity."
+        action={<LinkButton href="/maker">See where it stands</LinkButton>}
       />
     );
   }
@@ -68,14 +62,21 @@ export default function SubmitToolForm() {
       return;
     }
     setErrors({});
+    if (!user) {
+      // The form is already kept on this device, so nothing typed is lost on the way.
+      draft.keep();
+      logEvent("tool.submit_join.v1");
+      router.push("/sign-in?mode=signup&for=maker&next=/submit");
+      return;
+    }
     setBusy(true);
     try {
-      await submitTool(user.uid, profile?.displayName ?? "Member", parsed.data);
+      await submitTool(parsed.data);
       logEvent("tool.submitted.v1", { category: parsed.data.category });
       draft.clear();
       setDone(true);
-    } catch {
-      setFailure("Your submission couldn't be sent. Check your connection and try again.");
+    } catch (e) {
+      setFailure(say(e, "Your submission couldn't be sent. Check your connection and try again."));
     } finally {
       setBusy(false);
     }
@@ -89,7 +90,7 @@ export default function SubmitToolForm() {
         <input id="s-website" tabIndex={-1} autoComplete="off" value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} />
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Tool name" htmlFor="s-name" error={errors.name}>
+        <Field label="Name" htmlFor="s-name" error={errors.name}>
           <TextInput id="s-name" value={form.name} onChange={set("name")} maxLength={60} required />
         </Field>
         <Field label="Website" htmlFor="s-url" error={errors.url}>
@@ -115,13 +116,22 @@ export default function SubmitToolForm() {
           </Select>
         </Field>
       </div>
+      <fieldset>
+        <legend className="text-sm font-semibold">What jobs does it do? <span className="font-normal text-[var(--muted)]">Up to 4. This is how people find it.</span></legend>
+        <div className="mt-2 flex flex-wrap gap-2">{TASKS.map((t) => { const on = form.tasks.includes(t.slug); return <button key={t.slug} type="button" aria-pressed={on} disabled={!on && form.tasks.length >= 4} onClick={() => setForm((f) => ({ ...f, tasks: on ? f.tasks.filter((x) => x !== t.slug) : [...f.tasks, t.slug] }))} className={`press min-h-10 rounded-full border px-3.5 text-sm disabled:opacity-40 ${on ? "border-[var(--trust)] bg-[var(--trust)] text-white" : "border-[var(--line)] bg-white hover:border-[var(--trust)]"}`}>{t.title}</button>; })}</div>
+        {errors.tasks && <p role="alert" className="mt-1.5 text-sm text-red-700">{errors.tasks}</p>}
+      </fieldset>
+      <label className="flex items-start gap-2.5 text-sm">
+        <input type="checkbox" checked={form.usesAi} onChange={set("usesAi")} className="mt-0.5 h-4 w-4 accent-[var(--trust)]" />
+        <span>It uses AI. <span className="text-[var(--muted)]">(Untick if it does not. It can still be listed: we say so on its page.)</span></span>
+      </label>
       <label className="flex items-start gap-2.5 text-sm">
         <input type="checkbox" checked={form.isMaker} onChange={set("isMaker")} className="mt-0.5 h-4 w-4 accent-[var(--trust)]" />
         <span>I work on this product. <span className="text-[var(--muted)]">(Makers are welcome — we just disclose it.)</span></span>
       </label>
       {failure && <p role="alert" className="text-sm font-medium text-red-700">{failure}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={busy}>{busy ? "Submitting…" : "Submit for review"}</Button>
+        <Button type="submit" disabled={busy || loading}>{busy ? "Sending…" : user || loading ? "Send for review" : "Join free and send"}</Button>
         <p className="text-xs text-[var(--muted)]">Free. By submitting you agree to our <Link href="/editorial-policy" className="underline">editorial policy</Link>.</p>
       </div>
     </form>

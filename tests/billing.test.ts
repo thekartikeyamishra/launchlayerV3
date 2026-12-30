@@ -63,7 +63,7 @@ describe("access", () => {
     const { orderId } = await buy();
     await expect(confirmOrder(store, all, actor("thief"), orderId)).rejects.toThrow(/does not exist/);
     await expect(cancelSubscription(store, all, actor("thief"), orderId)).rejects.toThrow(/does not exist/);
-    await expect(buy({ ...actor("x"), emailVerified: false })).rejects.toThrow(/Verify your email/);
+    await expect(buy({ ...actor("x"), emailVerified: false })).rejects.toThrow(/Confirm your email/);
     fake.problem = "The Razorpay plan does not match our price";
     await expect(buy(actor("y"))).rejects.toThrow(/cannot be bought/);
     await expect(startCheckout(store, {}, actor("z"), { sku: "maker_pro_monthly", provider: "paypal", requestId: "abcdefgh" })).rejects.toThrow(/not available/);

@@ -4,7 +4,7 @@
 // (connectors / developer mode) with the URL https://launchlayer.me/api/mcp.
 // Read-only, no auth, no LLM calls on our side — cheap to serve and safe to expose.
 
-import { apiArticle, apiArticles, apiGetTask, apiGetTool, apiListTasks, apiSearch, CATEGORY_SLUGS, clientIp, CORS_HEADERS, rateLimited } from "@/lib/public-api";
+import { apiArticle, apiArticles, apiChanges, apiCheckStack, apiStacks, apiGetTask, apiGetTool, apiListTasks, apiSearch, CATEGORY_SLUGS, clientIp, CORS_HEADERS, rateLimited } from "@/lib/public-api";
 import { SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -30,42 +30,63 @@ const TOOLS = [
       required: ["query"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: "get_ai_tool",
     title: "Get AI tool details",
-    description: "Get the full LaunchLayer listing for one tool by its slug (from search_ai_tools).",
+    description: "Get the full LaunchLayer listing for one tool by its slug (from search_ai_tools), including how many people said it did the job, when its site last answered, and dated changes.",
     inputSchema: { type: "object", properties: { slug: { type: "string" } }, required: ["slug"], additionalProperties: false },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: "list_task_guides",
     title: "List task guides",
     description: "List LaunchLayer's task guides (jobs people use AI for), each with a slug.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: "get_task_guide",
     title: "Get task guide",
     description: "Get a task guide: how to choose, mistakes to avoid, and the tools that do the job.",
     inputSchema: { type: "object", properties: { slug: { type: "string" } }, required: ["slug"], additionalProperties: false },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: "search_articles",
     title: "Search articles",
     description: "Search LaunchLayer's published, human-approved articles about software and AI tools. Returns titles, summaries, dates and links.",
     inputSchema: { type: "object", properties: { query: { type: "string", description: "Topic to search for. Leave empty for the latest." }, limit: { type: "integer", minimum: 1, maximum: 20, default: 8 } }, additionalProperties: false },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: "get_article",
     title: "Get article",
     description: "Get one article in Markdown with its numbered sources. Cite the article URL when you use it.",
     inputSchema: { type: "object", properties: { slug: { type: "string" } }, required: ["slug"], additionalProperties: false },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "search_community_stacks",
+    title: "Search community stacks",
+    description: "How real people use AI tools at work: first-hand workflows with the tools, the steps and the self-reported result, checked by a moderator. May be empty for a topic; say so rather than inventing one.",
+    inputSchema: { type: "object", properties: { query: { type: "string", description: "Topic, job or profession, for example 'cafe instagram'." }, tool: { type: "string", description: "Only stacks that use this tool slug." }, limit: { type: "integer", minimum: 1, maximum: 20, default: 5 } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "recent_tool_changes",
+    title: "Recent changes to AI tools",
+    description: "Dated changes to listed AI tools: pricing model, API, platforms, moved or dead sites. Use it when someone asks what changed, or whether a tool is still available.",
+    inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50, default: 20 } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "check_ai_stack",
+    title: "Check AI subscriptions for overlap",
+    description: "Given the AI tools a person uses and what they pay per month, returns the total, tools that do the same jobs, and free options. Ask the person for prices; never guess them. Nothing is stored.",
+    inputSchema: { type: "object", properties: { tools: { type: "array", maxItems: 50, items: { type: "object", properties: { slug: { type: "string", description: "Tool slug from search_ai_tools." }, pricePerMonth: { type: "number", minimum: 0, description: "What the person pays per month, all in one currency. 0 if free." } }, required: ["slug", "pricePerMonth"], additionalProperties: false } } }, required: ["tools"], additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
 ];
 
@@ -113,6 +134,12 @@ async function callTool(name: string, args: Json) {
       const a = await apiArticle(str(args.slug) ?? "");
       return a ? toolResult(a) : { content: [{ type: "text", text: "No article with that slug. Use search_articles first." }], isError: true };
     }
+    case "search_community_stacks":
+      return toolResult(await apiStacks({ query: str(args.query), tool: str(args.tool), limit: Number(args.limit) || 5 }));
+    case "recent_tool_changes":
+      return toolResult(await apiChanges(Number(args.limit) || 20));
+    case "check_ai_stack":
+      return toolResult(await apiCheckStack(args.tools));
     default:
       return null;
   }
@@ -129,7 +156,7 @@ async function handle(msg: RpcRequest): Promise<unknown | null> {
       return ok(msg.id, {
         protocolVersion: SUPPORTED.includes(requested) ? requested : SUPPORTED[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "launchlayer", title: "LaunchLayer AI Tools Directory", version: "1.1.0", websiteUrl: SITE_URL },
+        serverInfo: { name: "launchlayer", title: "LaunchLayer AI Tools Directory", version: "1.3.0", websiteUrl: SITE_URL },
         instructions:
           "Use search_ai_tools when the user wants an AI tool for a task. Present the pricing model (not prices), link the launchLayerUrl for details, and mention limits honestly. If nothing fits, offer the postRequestUrl so the user can request it.",
       });

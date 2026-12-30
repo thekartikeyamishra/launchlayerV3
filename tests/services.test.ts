@@ -214,7 +214,7 @@ describe("maker claims", () => {
     expect(await store.list<Claim>("listingClaims")).toEqual([]);
   });
   it("refuses unverified emails and suspended accounts", async () => {
-    await expect(startClaim(store, { ...maker, emailVerified: false }, "canva")).rejects.toThrow(/Verify your email/);
+    await expect(startClaim(store, { ...maker, emailVerified: false }, "canva")).rejects.toThrow(/Confirm your email/);
     await store.set("suspensions", "maker", { reason: "spam" });
     await expect(startClaim(store, maker, "canva")).rejects.toThrow(/suspended/);
   });

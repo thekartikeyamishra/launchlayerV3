@@ -63,7 +63,7 @@ export async function fetchPostMeta(id: string): Promise<PublicPostMeta | null> 
   try {
     const res = await fetch(
       `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/demandPosts/${encodeURIComponent(id)}?key=${API_KEY}`,
-      { next: { revalidate: 300 } },
+      { next: { revalidate: 300 }, signal: AbortSignal.timeout(6000) },
     );
     if (!res.ok) return null;
     const meta = docToMeta((await res.json()) as RestDoc);
@@ -95,7 +95,8 @@ export async function fetchRecentPostMetas(max = 500): Promise<PublicPostMeta[]>
             limit: max,
           },
         }),
-        next: { revalidate: 3600 },
+        next: { revalidate: 3600, tags: ["board"] },
+        signal: AbortSignal.timeout(6000),
       },
     );
     if (!res.ok) return [];

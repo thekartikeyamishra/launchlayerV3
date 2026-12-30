@@ -5,9 +5,9 @@
 
 import "server-only";
 import { createHash } from "node:crypto";
-import { entitlementOf, nextSponsorWindow, refundable, type Entitlement, type Order, type Payment } from "@/lib/billing/logic";
+import { entitlementOf, nextSponsorWindow, plusOf, refundable, type Entitlement, type Order, type Payment } from "@/lib/billing/logic";
 import { money, PRODUCTS, type ProviderId, type Sku } from "@/lib/billing/plans";
-import { UserError, type Actor } from "../api";
+import { UnverifiedError, UserError, type Actor } from "../api";
 import { audit } from "../audit";
 import type { Store } from "../store";
 import { needProvider, ProviderError, type Checkout, type Provider, type WebhookEvent } from "./providers";
@@ -33,6 +33,8 @@ export const ordersOf = (store: Store, uid: string) => store.list<Order>(O, { wh
 export const paymentsOf = (store: Store, uid: string) => store.list<Payment>(P, { where: ["uid", uid], orderBy: "at" });
 export const entitlement = async (store: Store, uid: string): Promise<Entitlement> => entitlementOf(await ordersOf(store, uid));
 
+export const plus = async (store: Store, uid: string) => plusOf(await ordersOf(store, uid));
+
 async function getOrder(store: Store, id: string, uid?: string): Promise<Order> {
   const o = await store.get<Order>(O, id);
   if (!o || (uid && o.uid !== uid)) throw new UserError("That order does not exist.", 404);
@@ -42,7 +44,7 @@ async function getOrder(store: Store, id: string, uid?: string): Promise<Order> 
 export interface CheckoutInput { sku: Sku; provider: ProviderId; requestId: string; sponsorshipId?: string }
 
 export async function startCheckout(store: Store, all: Providers, actor: Actor, input: CheckoutInput): Promise<{ orderId: string; checkout: Checkout }> {
-  if (!actor.emailVerified) throw new UserError("Verify your email address first, so receipts reach you.", 403);
+  if (!actor.emailVerified) throw new UnverifiedError();
   const provider = needProvider(all, input.provider);
   const product = PRODUCTS[input.sku];
   const mine = await ordersOf(store, actor.uid);
@@ -63,11 +65,14 @@ export async function startCheckout(store: Store, all: Providers, actor: Actor, 
       console.error(JSON.stringify({ level: "error", message: `Checkout blocked: ${problem}` }));
       throw new UserError("This plan cannot be bought right now. We have been told. Please try again later.", 503);
     }
-  } else {
+  } else if (!product.days) {
     const s = input.sponsorshipId ? await store.get<Sponsorship>(S, input.sponsorshipId) : null;
     if (!s || s.uid !== actor.uid) throw new UserError("Request a placement first.", 409);
     if (s.status !== "approved") throw new UserError(s.status === "paid" ? "This placement is already paid for." : "An editor needs to approve this placement before you pay.", 409);
   }
+
+  // Each attempt opens an order at the payment company, so a stuck script must not open thousands.
+  if (mine.filter((o) => o.createdAt > new Date(Date.now() - 86_400_000).toISOString() && !["active", "paid"].includes(o.status)).length >= 10) throw new UserError("You have started many checkouts today. Please contact support so we can help you pay.", 429);
 
   // The same button press (or a network retry) always maps to the same order.
   const id = `ord_${short(`${actor.uid}|${input.requestId}`)}`;
@@ -123,6 +128,14 @@ export async function syncOrder(store: Store, all: Providers, orderId: string): 
     }
   }
 
+  // A year of Plus starts when it is paid for, or when the current year ends, so buying early loses nothing.
+  let passEnd: string | null = null;
+  const days = PRODUCTS[o.sku].days;
+  if (days && !o.periodEnd && s.status === "paid") {
+    const others = (await ordersOf(store, o.uid)).filter((x) => x.id !== o.id && x.sku === o.sku && x.status === "paid" && !x.accessEnded && x.periodEnd).map((x) => Date.parse(x.periodEnd!));
+    passEnd = new Date(Math.max(Date.now(), ...others) + days * 86_400_000).toISOString();
+  }
+
   const captured = s.payments.filter((p) => p.status === "captured");
   const allRefunded = captured.length > 0 && captured.every((p) => p.refunded >= p.amount);
   const next = await store.tx<Order>(O, o.id, (c) => {
@@ -132,7 +145,7 @@ export async function syncOrder(store: Store, all: Providers, orderId: string): 
     if (!isSub(c.sku) && allRefunded) status = "refunded";
     // An abandoned checkout stays closed unless money really arrived.
     if (c.status === "expired" && status === "created") status = "expired";
-    return { ...c, status, periodEnd: s.periodEnd ?? c.periodEnd, problem: "", updatedAt: now() };
+    return { ...c, status, periodEnd: s.periodEnd ?? c.periodEnd ?? (status === "paid" ? passEnd : null), problem: "", updatedAt: now() };
   });
   if (!next || wrong) return next ?? o;
   o = next;
@@ -204,9 +217,9 @@ export async function refundPayment(store: Store, all: Providers, actor: Actor, 
   }
   const done = await store.tx<Payment>(P, held.id, (p) => (p ? { ...p, refunded: Math.min(p.amount, Math.max(p.refunded, held.refunded + amount)), refundPending: 0, refunds: [...p.refunds, { at: now(), amount, reason: input.reason.trim().slice(0, 300), by: actor.name, providerRefundId }] } : null));
   await audit(store, actor, "refund.sent", held.id, `${money(amount, held.currency)}: ${input.reason}`);
-  if (input.endAccess && isSub(held.sku)) {
+  if (input.endAccess && (isSub(held.sku) || PRODUCTS[held.sku].days)) {
     const o = await store.get<Order>(O, held.orderId);
-    if (o && ["active", "past_due"].includes(o.status) && !o.cancelAtPeriodEnd) await needProvider(all, o.provider).cancel(o).catch(() => undefined);
+    if (o && isSub(o.sku) && ["active", "past_due"].includes(o.status) && !o.cancelAtPeriodEnd) await needProvider(all, o.provider).cancel(o).catch(() => undefined);
     await store.tx<Order>(O, held.orderId, (c) => (c ? { ...c, accessEnded: true, cancelAtPeriodEnd: true, updatedAt: now() } : null));
   } else {
     await syncOrder(store, all, held.orderId).catch(() => undefined);
@@ -254,23 +267,33 @@ export async function processEvent(store: Store, all: Providers, id: ProviderId,
 }
 
 /** Daily safety net for missed webhooks. Also closes abandoned checkouts. */
-export async function reconcile(store: Store, all: Providers, limit = 60): Promise<{ checked: number; changed: string[]; failed: string[] }> {
-  const orders = await store.list<Order>(O, { orderBy: "updatedAt", dir: "desc" });
+export async function reconcile(store: Store, all: Providers, limit = 60, budgetMs = 40_000): Promise<{ checked: number; waiting: number; changed: string[]; failed: string[] }> {
   const t = Date.now();
+  // Asked for by status, so finished orders from years ago are never read, and none is out of reach.
+  const orders = (await Promise.all((["created", "pending", "past_due", "active", "paid"] as const).map((status) => store.list<Order>(O, { where: ["status", status] })))).flat();
   const age = (iso: string) => (t - Date.parse(iso)) / 86_400_000;
   const due = orders.filter((o) => o.ref && (
     (o.status === "created" && age(o.createdAt) < 7) || o.status === "pending" || o.status === "past_due" || Boolean(o.problem) ||
     (o.status === "active" && (age(o.updatedAt) > 1 || (o.periodEnd !== null && Date.parse(o.periodEnd) < t + 86_400_000))) ||
-    (o.status === "paid" && age(o.createdAt) < 60 && age(o.updatedAt) > 1))).slice(0, limit);
+    (o.status === "paid" && age(o.createdAt) < 60 && age(o.updatedAt) > 7)))
+    // Trouble first, then whoever has waited longest. Newest first would never reach the oldest.
+    .sort((a, b) => Number(Boolean(b.problem)) - Number(Boolean(a.problem)) || a.updatedAt.localeCompare(b.updatedAt));
   const changed: string[] = [];
   const failed: string[] = [];
-  for (const o of due) {
+  let checked = 0;
+  for (const o of due.slice(0, limit)) {
+    if (Date.now() - t > budgetMs) break; // the rest are first in line tomorrow
+    checked++;
     try { const n = await syncOrder(store, all, o.id); if (n.status !== o.status || n.periodEnd !== o.periodEnd) changed.push(`${o.id}: ${o.status} → ${n.status}`); }
-    catch (e) { failed.push(`${o.id}: ${e instanceof Error ? e.message : "failed"}`); }
+    catch (e) {
+      failed.push(`${o.id}: ${e instanceof Error ? e.message : "failed"}`);
+      // To the back of the line, so orders that cannot be checked never block the others.
+      await store.tx<Order>(O, o.id, (c) => (c ? { ...c, updatedAt: now() } : null)).catch(() => undefined);
+    }
   }
   for (const o of orders.filter((x) => x.status === "created" && age(x.createdAt) >= 7)) await store.tx<Order>(O, o.id, (c) => (c?.status === "created" ? { ...c, status: "expired", updatedAt: now() } : null));
-  await store.set("counters", "reconcile", { at: now(), checked: due.length, changed, failed });
-  return { checked: due.length, changed, failed };
+  await store.set("counters", "reconcile", { at: now(), checked, waiting: due.length - checked, changed, failed });
+  return { checked, waiting: due.length - checked, changed, failed };
 }
 
 // ---------- sponsored placements ----------

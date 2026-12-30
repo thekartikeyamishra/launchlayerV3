@@ -62,7 +62,6 @@ export default function AdminOverview({ canModerate, canEdit }: { canModerate: b
         <Tile label="Members" value={data.users} hint={`+${data.users7d} in 7 days`} tone="good" />
         <Tile label="Active demand posts" value={data.activePosts} />
         <Tile label="Tool reviews" value={data.reviews} />
-        <Tile label="Product events (7 days)" value={data.events7d} hint="Saves, reviews, posts, visits out" />
         <Tile label="Listed tools" value={EDITORIAL_TOOLS.length + data.communityTools} hint={`${data.communityTools} community`} />
         <Tile label="Content pages" value={TASKS.length + COMPARISONS.length} hint={`${TASKS.length} guides · ${COMPARISONS.length} comparisons`} />
         {data.pendingSubmissions !== null && <Tile label="Pending submissions" value={data.pendingSubmissions} tone={data.pendingSubmissions > 20 ? "warn" : "neutral"} hint="Target: clear within 3 days" />}

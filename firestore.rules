@@ -17,17 +17,9 @@ service cloud.firestore {
     function isModerator() { return hasRole(['superadmin', 'admin', 'moderator']); }
     function isEditor() { return hasRole(['superadmin', 'admin', 'editor']); }
     function isStaff() { return hasRole(['superadmin', 'admin', 'moderator', 'editor', 'analyst']); }
-    function isVerifiedCreator() {
-      return signedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.verifiedCreator == true;
-    }
-    // Penalty system: a moderator-written suspensions/{uid} doc blocks all public contributions.
-    function notSuspended() {
-      return !exists(/databases/$(database)/documents/suspensions/$(request.auth.uid));
-    }
-    function counterOnly(keys) {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
-    }
+    // Contributions (requests, votes, comments, solutions, saves, reviews, submissions, reports) are
+    // written by the server (src/lib/server/board.ts), which keeps counts honest, applies daily
+    // limits and refuses suspended accounts. Browsers may only read them.
 
     // ---------- suspensions (penalties; written by moderators only) ----------
     match /suspensions/{uid} {
@@ -42,30 +34,32 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if true;
       allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.verifiedCreator == false;
+        && request.resource.data.keys().hasOnly(['displayName', 'verifiedCreator', 'verifiedCreatorRequest', 'createdAt'])
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 100
+        && request.resource.data.verifiedCreator == false
+        && request.resource.data.verifiedCreatorRequest == 'none';
       allow update: if isAdmin()
+        // The owner may change the name, or ask to be verified. Nothing else.
         || (signedIn() && request.auth.uid == uid
-            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verifiedCreator']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'verifiedCreatorRequest'])
+            && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 100
+            && request.resource.data.verifiedCreatorRequest in ['none', 'pending']);
       allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
     }
 
-    // Notifications: the owner reads/marks them; any signed-in actor may create an unread one.
-    // (Previously missing — notification writes were silently denied.)
+    // Notifications: written by the server. The owner reads them and marks them as read.
     match /users/{uid}/notifications/{nid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn()
-        && request.auth.uid != uid
-        && request.resource.data.read == false
-        && request.resource.data.type in ['claim', 'comment'];
+      allow create: if false;
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
     }
 
-    // Personal library: saved tools + private notes. Owner only.
+    // Personal library: saved tools + private notes. Saving moves a public count, so the server does it.
     match /users/{uid}/savedTools/{slug} {
-      allow read, delete: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.note is string && request.resource.data.note.size() <= 500;
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, delete: if false;
       allow update: if signedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['note'])
         && request.resource.data.note is string && request.resource.data.note.size() <= 500;
@@ -78,45 +72,22 @@ service cloud.firestore {
       allow write: if isEditor();
     }
 
-    // Public save counters: only ever move by exactly one.
     match /toolStats/{slug} {
       allow read: if true;
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['saveCount'])
-        && request.resource.data.saveCount == 1;
-      allow update: if signedIn()
-        && request.resource.data.keys().hasOnly(['saveCount'])
-        && (request.resource.data.saveCount - resource.data.saveCount) in [-1, 1]
-        && request.resource.data.saveCount >= 0;
-      allow delete: if false;
+      allow write: if false;
     }
 
-    // Reviews: one per person per tool (doc id = slug__uid), "used for" is mandatory.
     match /toolReviews/{reviewId} {
       allow read: if true;
-      allow create, update: if signedIn() && notSuspended()
-        && reviewId == request.resource.data.toolSlug + '__' + request.auth.uid
-        && request.resource.data.authorId == request.auth.uid
-        && request.resource.data.rating is int
-        && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
-        && request.resource.data.usedFor is string
-        && request.resource.data.usedFor.size() >= 10 && request.resource.data.usedFor.size() <= 200
-        && request.resource.data.pros.size() <= 500
-        && request.resource.data.cons.size() <= 500
-        && (resource == null || resource.data.authorId == request.auth.uid);
+      allow create, update: if false;
       allow delete: if isModerator() || (signedIn() && resource.data.authorId == request.auth.uid);
     }
 
     // Free tool submissions, moderated by admins.
     match /toolSubmissions/{id} {
       allow read: if isEditor() || isModerator() || (signedIn() && resource.data.submitterId == request.auth.uid);
-      allow create: if signedIn() && notSuspended()
-        && request.resource.data.submitterId == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.url.matches('https://.*')
-        && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 60
-        && request.resource.data.description.size() <= 1200;
-      allow update, delete: if isEditor() || isModerator();
+      // The server decides, so a listing is never overwritten and the maker always hears the result.
+      allow write: if false;
     }
 
     // ---------- admins (membership managed manually in console) ----------
@@ -131,61 +102,27 @@ service cloud.firestore {
     // ---------- demand posts ----------
     match /demandPosts/{postId} {
       allow read: if true;
-      allow create: if signedIn() && notSuspended()
-        && request.resource.data.authorId == request.auth.uid
-        && request.resource.data.status == 'active'
-        && request.resource.data.voteCount == 0
-        && request.resource.data.followCount == 0
-        && request.resource.data.commentCount == 0
-        && request.resource.data.claimCount == 0
-        && request.resource.data.title is string
-        && request.resource.data.title.size() >= 8
-        && request.resource.data.title.size() <= 120
-        && request.resource.data.description.size() <= 4000;
-      allow update: if isModerator()
-        // owner edits content fields only
-        || (signedIn() && resource.data.authorId == request.auth.uid
-            && counterOnly(['title','description','category','budgetBand','urgency','tags','updatedAt']))
-        // any signed-in user may adjust counters by exactly one step (vote/follow toggles, comment/claim adds)
-        || (signedIn()
-            && counterOnly(['voteCount','followCount','commentCount','claimCount','updatedAt'])
-            && (request.resource.data.voteCount - resource.data.voteCount) >= -1
-            && (request.resource.data.voteCount - resource.data.voteCount) <= 1
-            && (request.resource.data.followCount - resource.data.followCount) >= -1
-            && (request.resource.data.followCount - resource.data.followCount) <= 1
-            && (request.resource.data.commentCount - resource.data.commentCount) >= 0
-            && (request.resource.data.commentCount - resource.data.commentCount) <= 1
-            && (request.resource.data.claimCount - resource.data.claimCount) >= 0
-            && (request.resource.data.claimCount - resource.data.claimCount) <= 1);
+      allow create: if false;
+      allow update: if isModerator();
       allow delete: if isAdmin();
 
       match /votes/{voterId} {
         allow read: if true;
-        allow create, delete: if signedIn() && request.auth.uid == voterId;
-        allow update: if false;
+        allow write: if false;
       }
       match /follows/{followerId} {
         allow read: if true;
-        allow create, delete: if signedIn() && request.auth.uid == followerId;
-        allow update: if false;
+        allow write: if false;
       }
       match /comments/{commentId} {
         allow read: if true;
-        allow create: if signedIn() && notSuspended()
-          && request.resource.data.authorId == request.auth.uid
-          && request.resource.data.body is string
-          && request.resource.data.body.size() >= 1
-          && request.resource.data.body.size() <= 2000;
+        allow create: if false;
         allow update: if isModerator();
         allow delete: if isModerator() || (signedIn() && resource.data.authorId == request.auth.uid);
       }
       match /claims/{claimId} {
         allow read: if true;
-        allow create: if isVerifiedCreator() && notSuspended()
-          && request.resource.data.creatorId == request.auth.uid
-          && request.resource.data.listingUrl.matches('https://.*')
-          && request.resource.data.title.size() >= 3
-          && request.resource.data.title.size() <= 120;
+        allow create: if false;
         allow update: if isModerator();
         allow delete: if isModerator() || (signedIn() && resource.data.creatorId == request.auth.uid);
       }
@@ -194,20 +131,18 @@ service cloud.firestore {
     // ---------- reports ----------
     match /reports/{reportId} {
       allow read: if isModerator();
-      allow create: if signedIn() && request.resource.data.reporterId == request.auth.uid
-        && request.resource.data.targetType in ['demandPost', 'comment', 'claim', 'tool']
-        && request.resource.data.reason.size() <= 1000;
+      allow create: if false;
       allow update, delete: if isModerator();
     }
 
-    // ---------- analytics events (append-only, first-party log) ----------
+    // ---------- old analytics events (read only) ----------
+    // This was open to anyone, signed in or not, so a script could have filled the database at our
+    // cost. Counts now go through /api/e.
     match /events/{eventId} {
       allow read: if isStaff();
-      allow create: if request.resource.data.keys().hasOnly(['name', 'props', 'createdAt'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() <= 64
-        && request.resource.data.props.size() <= 12;
-      allow update, delete: if false;
+      allow write: if false;
     }
+
+    // Everything else, including payments, quotas and settings, is closed to browsers.
   }
 }

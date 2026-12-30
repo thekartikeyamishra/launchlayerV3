@@ -26,7 +26,7 @@ export default function BadgeEmbed({ slug, name, siteUrl }: { slug: string; name
       <summary className="cursor-pointer list-none font-semibold">
         Is this your product? Add a badge <span aria-hidden="true" className="text-[var(--muted)] group-open:hidden">+</span>
       </summary>
-      <p className="mt-2 text-[var(--muted)]">Show visitors you&apos;re listed and reviewed. Corrections to your listing are always free.</p>
+      <p className="mt-2 text-[var(--muted)]">Show visitors you&apos;re listed. Once five people have said whether it did the job, the badge shows their answers by itself. Corrections to your listing are always free.</p>
       <div className={`mt-3 flex items-center justify-center rounded-xl p-4 ${theme === "dark" ? "bg-[var(--ink)]" : "bg-[var(--bg)]"}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`/badge/${slug}${theme === "dark" ? "?theme=dark" : ""}`} alt={`${name} — listed on LaunchLayer`} width={220} height={54} />

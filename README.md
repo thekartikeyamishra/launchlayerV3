@@ -1,4 +1,4 @@
-# LaunchLayer: AI tools directory, demand board and editorial studio (v0.15)
+# LaunchLayer: AI tools directory, demand board and editorial studio (v0.19)
 
 **Find the right AI tool for the job — or post the one that doesn't exist yet.**
 Live at https://www.launchlayer.me
@@ -18,7 +18,7 @@ Live at https://www.launchlayer.me
 | **Personal library** | `/saved` — save tools + private autosaving notes (the retention loop) |
 | **Most-saved ranking** | `/tools?sort=saved` — ordered by real save counts only |
 | **Your data, your control** | Account export includes saved tools, notes and reviews; account deletion erases them |
-| **Free submissions** | `/submit` → admin queue → published to `/tools` |
+| **Free submissions** | `/submit` (fill it in first, join last) → a person reads it → live under the jobs it does, or sent back with a reason |
 | **Demand board** | Unchanged v1 board; now the fallback for every search with no match |
 | **AI integrations** | MCP server `/api/mcp`, REST `/api/v1/*`, OpenAPI `/openapi.json` (ChatGPT Actions), `/.well-known/ai-plugin.json`, `/llms.txt`, `/llms-full.txt` |
 | **Monetisation** | AdSense — consent-gated, labelled, CLS-safe, only on tool & task pages; `/ads.txt` auto-generated |
@@ -34,6 +34,29 @@ Live at https://www.launchlayer.me
 | Cluttered: 3 overlapping menus, ~90 filter checkboxes, scope creep | 4 nav items, 4 filters, tools-only scope |
 | Stale/dead listings, inconsistent states | "Reviewed" date on every card, `npm run check:links`, honest empty/error states |
 | Nowhere to go when no tool exists | Every miss converts into a demand-board request |
+
+## New in v0.19: for people who made something
+- A second film, 53 seconds, in 16:9 and 9:16. On the home page, below the form on `/submit`, and at `/watch/makers`. Nothing loads before play. See `docs/LAUNCH_FILM.md`.
+- List an app, website, AI tool or system. It is found by the jobs it does.
+- The maker always hears the result, and approving can never replace another listing.
+
+## New in v0.18: honest counts, fail-safes, moats
+What was broken and fixed: [changelog](CHANGELOG.md). What is hard to copy: [moats](docs/MOATS.md). What each person costs: [costs](docs/UNIT_ECONOMICS.md).
+
+## New in v0.17: launch film
+On the home page and at `/watch`. Story, facts and how to change it: [launch film](docs/LAUNCH_FILM.md).
+
+## New in v0.16: Lumi, check-up, Plus, 3D town
+| Where | What it does |
+|---|---|
+| Home | Tap a job, get one answer. A 20-second tour |
+| `/checkup`, `/my-stack` | What your AI tools cost, where they overlap, and a link to share |
+| `/pricing` | Plus: one payment a year, no renewal |
+| `/lumi`, `/world` | 20 moods with sounds, and a 3D town |
+| `/stacks`, `/community` | Real uses and city Circles, repaired |
+| `npm run icons` | Draws every icon and splash again |
+
+Plan and measures: [growth](docs/GROWTH.md).
 
 ## New in v0.15: payments, operations, support
 | Where | What it does |

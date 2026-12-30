@@ -25,7 +25,7 @@ export default function SearchBox({
         maxLength={100}
         enterKeyHint="search"
         autoComplete="off"
-        placeholder={big ? "Describe the job: “summarise PDFs”, “voiceover in Hindi”, “logo”…" : "Search tools or tasks"}
+        placeholder={big ? "Make a logo, summarise a PDF…" : "Search tools or tasks"}
         className={`w-full border border-[var(--line)] bg-white text-[var(--ink)] shadow-sm placeholder:text-[var(--muted)] focus:border-[var(--trust)] focus:outline-none focus:ring-4 focus:ring-[var(--trust)]/15 ${
           big ? "rounded-2xl py-4 pl-12 pr-28 text-base" : "rounded-xl py-2 pl-9 pr-3 text-sm"
         }`}

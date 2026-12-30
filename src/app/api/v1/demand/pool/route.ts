@@ -6,7 +6,7 @@ import { fetchActivePosts } from "@/lib/demand-server";
 export const revalidate = 300;
 
 export async function GET() {
-  const posts = await fetchActivePosts(300, 300);
+  const posts = await fetchActivePosts(300);
   return Response.json(
     { posts },
     { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600" } },

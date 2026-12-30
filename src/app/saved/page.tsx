@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { fetchSavedTools, toggleToolSave, updateSavedToolNote } from "@/lib/db";
+import { fetchSavedTools, setToolSaved, updateSavedToolNote } from "@/lib/db";
+import { DEVICE_EVENT, readDeviceSaves, toggleDeviceSave, type DeviceSave } from "@/lib/device-saves";
 import type { SavedTool } from "@/lib/types";
 import { Button, EmptyState, LinkButton, Skeleton, TextArea } from "@/components/ui";
 import ToolLogo from "@/components/ToolLogo";
@@ -40,6 +41,8 @@ function NoteEditor({ uid, item }: { uid: string; item: SavedTool }) {
 export default function SavedPage() {
   const { user, loading } = useAuth();
   const [items, setItems] = useState<SavedTool[] | null>(null);
+  const [local, setLocal] = useState<DeviceSave[]>([]);
+  useEffect(() => setLocal(readDeviceSaves()), []);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -52,10 +55,21 @@ export default function SavedPage() {
 
   useEffect(() => {
     void load();
+    // Tools saved before signing in arrive a moment later.
+    const again = () => void load();
+    window.addEventListener(DEVICE_EVENT, again);
+    return () => window.removeEventListener(DEVICE_EVENT, again);
   }, [load]);
 
   if (loading) return <Skeleton className="h-64" />;
   if (!user) {
+    if (local.length) return (
+      <div className="space-y-6">
+        <header><h1 className="font-display text-3xl font-bold tracking-tight">Saved on this device</h1><p className="mt-1 text-[var(--muted)]">Clearing your browser would remove these. A free account keeps them, on every device, with your own notes.</p></header>
+        <ul className="divide-y divide-[var(--line)] border-y border-[var(--line)]">{local.map((t) => <li key={t.slug} className="flex items-center justify-between gap-4 py-3"><Link href={`/tools/${t.slug}`} className="flex items-center gap-3 font-semibold hover:underline"><ToolLogo name={t.name} size={36} />{t.name}</Link><Button variant="ghost" aria-label={`Remove ${t.name}`} onClick={() => { toggleDeviceSave(t); setLocal(readDeviceSaves()); }}>Remove</Button></li>)}</ul>
+        <LinkButton href="/sign-in?mode=signup&next=/saved">{`Keep ${local.length === 1 ? "it" : `all ${local.length}`} with a free account`}</LinkButton>
+      </div>
+    );
     return (
       <EmptyState
         title="Your AI library"
@@ -92,7 +106,7 @@ export default function SavedPage() {
                   variant="ghost"
                   onClick={async () => {
                     try {
-                      await toggleToolSave(user.uid, { slug: item.slug, name: item.name });
+                      await setToolSaved(item.slug, false);
                       setItems((list) => (list ?? []).filter((x) => x.slug !== item.slug));
                     } catch {
                       // Leave it in place; the user can retry.

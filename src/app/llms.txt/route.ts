@@ -39,6 +39,9 @@ ${TOOL_CATEGORIES.map((c) => `- [${c.name}](${SITE_URL}/categories/${c.slug}): $
 ## Trust and policies
 - [Editorial, ranking & advertising policy](${SITE_URL}/editorial-policy)
 - [About](${SITE_URL}/about) · [Contact](${SITE_URL}/contact)
+- [AI subscription check-up](${SITE_URL}/checkup): type what you pay, see overlaps and free options
+- [Community stacks](${SITE_URL}/stacks): first-hand workflows with self-reported results, checked by a moderator
+- [What changed](${SITE_URL}/changes): dated changes to listed tools, recorded daily
 - [Demand board](${SITE_URL}/demand): real requests for AI solutions, with community votes
 - [Submit a tool (free)](${SITE_URL}/submit)
 `;
